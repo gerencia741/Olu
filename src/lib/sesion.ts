@@ -1,9 +1,8 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 import { SignJWT, jwtVerify } from 'jose';
-import type { Rol } from '../dominio/tipos.ts';
 
-const COOKIE = 'ff_sesion';
+const COOKIE = 'crm_sesion';
 const DURACION_HORAS = 12;
 
 function clave(): Uint8Array {
@@ -14,15 +13,18 @@ function clave(): Uint8Array {
   return new TextEncoder().encode(secreto);
 }
 
+/**
+ * Lo minimo para saber quien es y en que empresa esta. El rol y los permisos
+ * NO van en el token: se leen de la base en cada pedido, para que quitar un
+ * permiso o desactivar a alguien surta efecto de inmediato.
+ */
 export interface Sesion {
-  id: string;
-  nombre: string;
-  email: string;
-  rol: Rol;
+  usuarioId: string;
+  empresaId: string;
 }
 
-export async function crearSesion(usuario: Sesion): Promise<void> {
-  const token = await new SignJWT({ ...usuario })
+export async function crearSesion(s: Sesion): Promise<void> {
+  const token = await new SignJWT({ u: s.usuarioId, e: s.empresaId })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime(`${DURACION_HORAS}h`)
@@ -46,12 +48,8 @@ export async function leerSesion(): Promise<Sesion | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, clave());
-    return {
-      id: String(payload.id),
-      nombre: String(payload.nombre),
-      email: String(payload.email),
-      rol: payload.rol as Rol,
-    };
+    if (typeof payload.u !== 'string' || typeof payload.e !== 'string') return null;
+    return { usuarioId: payload.u, empresaId: payload.e };
   } catch {
     return null;
   }

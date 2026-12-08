@@ -1,0 +1,109 @@
+// Prueba contra Postgres real (npm run db:servidor) que el aislamiento entre
+// empresas lo impone la base, no solo el codigo. Cada consulta aqui "olvida"
+// filtrar por empresa a proposito.
+//
+//   npm run test:db
+
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { conEmpresa, comoSistema, desconectar } from '../../src/lib/db.ts';
+import { crearEmpresa } from '../../src/lib/alta.ts';
+import { GENERICA } from '../../src/nucleo/plantillas.ts';
+
+const sufijo = Date.now().toString(36);
+let A: { empresaId: string; usuarioId: string; contactoId: string };
+let B: { empresaId: string; usuarioId: string; contactoId: string };
+
+async function preparar(nombre: string) {
+  const e = await crearEmpresa({
+    nombre,
+    slug: `${nombre}-${sufijo}`,
+    plantilla: GENERICA,
+    admin: { email: `${nombre}-${sufijo}@prueba.test`, nombre, password: 'x-no-importa' },
+  });
+  const usuarioId = await comoSistema(async (tx) =>
+    (await tx.membresia.findUniqueOrThrow({ where: { id: e.adminMembresiaId } })).usuarioId,
+  );
+  const alcance = { empresaId: e.empresaId, usuarioId };
+  const c = await conEmpresa(alcance, (tx) =>
+    tx.contacto.create({ data: { empresaId: e.empresaId, nombres: `Cliente de ${nombre}` } }),
+  );
+  return { ...alcance, contactoId: c.id };
+}
+
+before(async () => {
+  A = await preparar('empresa-a');
+  B = await preparar('empresa-b');
+});
+
+after(async () => {
+  await comoSistema(async (tx) => {
+    await tx.empresa.deleteMany({ where: { id: { in: [A.empresaId, B.empresaId] } } });
+    await tx.usuario.deleteMany({ where: { id: { in: [A.usuarioId, B.usuarioId] } } });
+  });
+  await desconectar();
+});
+
+test('una consulta sin filtro solo devuelve filas de la propia empresa', async () => {
+  const contactos = await conEmpresa(A, (tx) => tx.contacto.findMany());
+  assert.deepEqual(contactos.map((c) => c.id), [A.contactoId]);
+
+  const etapas = await conEmpresa(A, (tx) => tx.etapa.findMany());
+  assert.ok(etapas.length > 0);
+  assert.ok(etapas.every((e) => e.empresaId === A.empresaId));
+});
+
+test('no se puede leer un registro de otra empresa aunque se conozca su id', async () => {
+  const ajeno = await conEmpresa(A, (tx) => tx.contacto.findUnique({ where: { id: B.contactoId } }));
+  assert.equal(ajeno, null);
+});
+
+test('no se puede modificar ni borrar un registro de otra empresa', async () => {
+  const editados = await conEmpresa(A, (tx) =>
+    tx.contacto.updateMany({ where: { id: B.contactoId }, data: { nombres: 'hackeado' } }),
+  );
+  assert.equal(editados.count, 0);
+
+  const borrados = await conEmpresa(A, (tx) => tx.contacto.deleteMany({ where: { id: B.contactoId } }));
+  assert.equal(borrados.count, 0);
+
+  const intacto = await conEmpresa(B, (tx) => tx.contacto.findUnique({ where: { id: B.contactoId } }));
+  assert.equal(intacto?.nombres, 'Cliente de empresa-b');
+});
+
+test('no se puede crear un registro a nombre de otra empresa', async () => {
+  await assert.rejects(
+    conEmpresa(A, (tx) => tx.contacto.create({ data: { empresaId: B.empresaId, nombres: 'intruso' } })),
+  );
+});
+
+test('la aplicacion nunca puede leer las claves de los usuarios', async () => {
+  await assert.rejects(
+    conEmpresa(A, (tx) => tx.usuario.findUnique({ where: { id: A.usuarioId }, select: { passwordHash: true } })),
+  );
+});
+
+test('quien pertenece a dos empresas no ve, desde una, su membresia en la otra', async () => {
+  // El admin de A se suma tambien a B.
+  const rolB = await conEmpresa(B, (tx) => tx.rol.findFirstOrThrow());
+  const enB = await comoSistema((tx) =>
+    tx.membresia.create({ data: { empresaId: B.empresaId, usuarioId: A.usuarioId, rolId: rolB.id } }),
+  );
+  try {
+    const desdeA = await conEmpresa(A, (tx) => tx.membresia.findMany({ where: { usuarioId: A.usuarioId } }));
+    assert.equal(desdeA.length, 1);
+    assert.equal(desdeA[0].empresaId, A.empresaId);
+    const empresas = await conEmpresa(A, (tx) => tx.empresa.findMany());
+    assert.deepEqual(empresas.map((e) => e.id), [A.empresaId]);
+  } finally {
+    await comoSistema((tx) => tx.membresia.delete({ where: { id: enB.id } }));
+  }
+});
+
+test('solo se ven las empresas a las que se pertenece', async () => {
+  const empresas = await conEmpresa(A, (tx) => tx.empresa.findMany());
+  assert.deepEqual(empresas.map((e) => e.id), [A.empresaId]);
+
+  const usuarios = await conEmpresa(A, (tx) => tx.usuario.findMany({ select: { id: true } }));
+  assert.deepEqual(usuarios.map((u) => u.id), [A.usuarioId]);
+});

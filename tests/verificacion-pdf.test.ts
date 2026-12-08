@@ -7,7 +7,7 @@ import {
   interpretarPrima,
   type DatosFormulario,
   type DatosPdf,
-} from '../src/dominio/verificacion-pdf.ts';
+} from '../src/modulos/seguros/verificacion-pdf.ts';
 
 test('mapea los codigos que imprime Investors al catalogo interno', () => {
   // Cadenas tomadas de polizas reales.

@@ -93,9 +93,11 @@ tbody tr:hover { background: #fafbfc; }
 tfoot td { font-weight: 650; background: #fafbfc; border-top: 2px solid var(--borde); }
 
 .etiqueta { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
-.etiqueta.VIGENTE { background: #e3f5ec; color: var(--exito); }
-.etiqueta.CAIDA { background: #fdeae3; color: var(--alerta); }
-.etiqueta.ANULADA { background: #eceef1; color: var(--texto-suave); }
+.etiqueta { background: #eceef1; color: var(--texto-suave); }
+.etiqueta.ABIERTA { background: var(--primario-suave); color: var(--primario); }
+.etiqueta.GANADA { background: #e3f5ec; color: var(--exito); }
+.etiqueta.PERDIDA { background: #fdeae3; color: var(--alerta); }
+.etiqueta.sensible { background: #fff4d6; color: #8a5a00; }
 
 form.formulario { display: grid; gap: 16px; max-width: 620px; }
 .campo { display: flex; flex-direction: column; gap: 5px; }
@@ -153,7 +155,10 @@ button:hover { filter: brightness(1.08); }
 .fila-acciones { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .encabezado-pagina { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; }
 
+
 @media (max-width: 760px) {
+  .dos-columnas { grid-template-columns: 1fr; }
+  .pareja.tres { grid-template-columns: 1fr; }
   .marco { flex-direction: column; }
   .barra { width: 100%; border-right: none; border-bottom: 1px solid var(--borde); }
   .barra nav { flex-direction: row; flex-wrap: wrap; margin-top: 12px; }

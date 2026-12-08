@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CATALOGO, buscarProducto } from '../src/datos/catalogo-productos.ts';
+import { CATALOGO, buscarProducto } from '../src/modulos/seguros/catalogo-productos.ts';
 import {
   aporteAnualizado,
   calcularPoliza,
   comisionDevengada,
   inversionPeriodoComisionable,
   mesesEntre,
-} from '../src/dominio/comisiones.ts';
-import { calcularCartera } from '../src/dominio/cartera.ts';
-import type { Poliza, Producto } from '../src/dominio/tipos.ts';
+} from '../src/modulos/seguros/comisiones.ts';
+import { calcularCartera } from '../src/modulos/seguros/cartera.ts';
+import type { Poliza, Producto } from '../src/modulos/seguros/tipos.ts';
 
 const PRODUCTOS = new Map<string, Producto>(CATALOGO.map((p) => [p.codigo, p]));
 

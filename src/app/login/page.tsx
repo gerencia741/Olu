@@ -11,8 +11,8 @@ export default function PaginaLogin() {
     <main className="acceso">
       <div className="caja">
         <div className="marca" style={{ padding: 0, marginBottom: 24 }}>
-          Financial Freedom
-          <small>Gestión de pólizas y cartera</small>
+          CRM
+          <small>Contactos, oportunidades y ventas</small>
         </div>
 
         <form action={accion} className="formulario">
@@ -25,13 +25,7 @@ export default function PaginaLogin() {
 
           <div className="campo">
             <label htmlFor="password">Contraseña</label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
+            <input id="password" name="password" type="password" autoComplete="current-password" required />
           </div>
 
           <button type="submit" disabled={enviando}>

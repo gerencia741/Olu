@@ -1,43 +1,49 @@
-import { exigirSesion } from '@/lib/permisos.ts';
-import { salir } from '../login/acciones.ts';
+import { exigirContexto, puede } from '@/lib/contexto.ts';
+import { empresasDelUsuario } from '@/lib/datos/configuracion.ts';
+import { plantillaDe } from '@/nucleo/plantillas.ts';
+import { cambiarEmpresa, salir } from '../login/acciones.ts';
 import { Nav, type Enlace } from './nav.tsx';
 
-const ETIQUETA_ROL: Record<string, string> = {
-  ADMIN: 'Administrador',
-  COACH: 'Coach',
-  ASESOR: 'Asesor',
-};
-
 export default async function LayoutPanel({ children }: { children: React.ReactNode }) {
-  const sesion = await exigirSesion();
+  const ctx = await exigirContexto();
+  const empresas = await empresasDelUsuario(ctx);
 
   const enlaces: Enlace[] = [
     { href: '/', texto: 'Inicio' },
-    { href: '/polizas', texto: 'Pólizas' },
-    { href: '/clientes', texto: 'Clientes' },
-    { href: '/emision', texto: 'Nueva emisión' },
+    { href: '/contactos', texto: 'Contactos' },
+    { href: '/oportunidades', texto: 'Oportunidades' },
+    { href: '/productos', texto: 'Productos' },
   ];
-  // La cartera y la tabla de comisiones son solo de gerencia.
-  if (sesion.rol === 'ADMIN') {
-    enlaces.push({ href: '/cartera', texto: 'Cartera por cobrar' });
-    enlaces.push({ href: '/comisiones', texto: 'Tabla de comisiones' });
-    enlaces.push({ href: '/usuarios', texto: 'Usuarios' });
+  if (puede(ctx, 'CONFIGURAR') || puede(ctx, 'USUARIOS')) {
+    enlaces.push({ href: '/configuracion', texto: 'Configuración' });
   }
-  enlaces.push({ href: '/perfil', texto: 'Mi cuenta' });
 
   return (
     <div className="marco">
       <aside className="barra">
         <div className="marca">
-          Financial Freedom
-          <small>Pólizas y cartera</small>
+          {ctx.empresa.nombre}
+          <small>{plantillaDe(ctx.empresa.industria).nombre}</small>
         </div>
+
+        {empresas.length > 1 && (
+          <form action={cambiarEmpresa} className="selector-empresa">
+            <select name="empresaId" defaultValue={ctx.empresaId} aria-label="Cambiar de empresa">
+              {empresas.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.nombre}
+                </option>
+              ))}
+            </select>
+            <button type="submit" className="secundario">Ir</button>
+          </form>
+        )}
 
         <Nav enlaces={enlaces} />
 
         <div className="pie-barra">
-          <div>{sesion.nombre}</div>
-          <div className="rol">{ETIQUETA_ROL[sesion.rol] ?? sesion.rol}</div>
+          <div>{ctx.nombre}</div>
+          <div className="rol">{ctx.rol.nombre}</div>
           <form action={salir} style={{ marginTop: 10 }}>
             <button type="submit" className="secundario" style={{ padding: '6px 12px' }}>
               Salir

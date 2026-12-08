@@ -3,14 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "CRM de Financial Freedom: emision de polizas, comision de Investors y cartera por cobrar",
+  "description": "CRM multiempresa y configurable para cualquier industria",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "test": "node --test tests/*.test.ts",
-    "db:push": "prisma db push",
-    "db:seed": "node --experimental-strip-types prisma/seed.ts",
+    "test:db": "node --env-file=.env --test tests/db/*.test.ts",
+    "db:servidor": "node scripts/db-servidor.mjs",
+    "db:migrar": "prisma migrate dev",
+    "db:seed": "node --env-file=.env prisma/seed.ts",
     "db:studio": "prisma studio"
   },
   "dependencies": {
@@ -28,7 +30,11 @@
     "@types/node": "^22.15.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "embedded-postgres": "^17.12.0-beta.19",
     "prisma": "^6.7.0",
     "typescript": "^5.8.0"
+  },
+  "prisma": {
+    "seed": "node --env-file=.env prisma/seed.ts"
   }
 }

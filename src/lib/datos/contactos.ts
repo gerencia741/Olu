@@ -1,0 +1,157 @@
+import 'server-only';
+import { alcanzaA, enEmpresa, filtroResponsable, puede, type Contexto } from '../contexto.ts';
+import { auditar, definicionesVisibles, entradaCampos, numero, responsablesAsignables, texto } from './comun.ts';
+import { fusionar, leerValores, recortar, type Valores } from '@/nucleo/campos.ts';
+
+export interface FilaContacto {
+  id: string;
+  nombre: string;
+  email: string | null;
+  telefono: string | null;
+  origen: string | null;
+  etiquetas: string[];
+  responsable: string | null;
+  abiertas: number;
+  campos: Valores;
+}
+
+export async function listarContactos(ctx: Contexto, busqueda: string) {
+  return enEmpresa(ctx, async (tx) => {
+    const defs = await definicionesVisibles(ctx, tx, 'CONTACTO');
+    const q = busqueda.trim();
+    const filas = await tx.contacto.findMany({
+      where: {
+        ...(await filtroResponsable(ctx, tx)),
+        ...(q
+          ? {
+              OR: [
+                { nombres: { contains: q, mode: 'insensitive' } },
+                { apellidos: { contains: q, mode: 'insensitive' } },
+                { email: { contains: q, mode: 'insensitive' } },
+                { telefono: { contains: q } },
+                { etiquetas: { has: q } },
+              ],
+            }
+          : {}),
+      },
+      include: {
+        propietario: { select: { usuario: { select: { nombre: true } } } },
+        _count: { select: { oportunidades: { where: { estado: 'ABIERTA' } } } },
+      },
+      orderBy: [{ actualizadoEn: 'desc' }],
+      take: 200,
+    });
+    const contactos: FilaContacto[] = filas.map((c) => ({
+      id: c.id,
+      nombre: `${c.nombres} ${c.apellidos}`.trim(),
+      email: c.email,
+      telefono: c.telefono,
+      origen: c.origen,
+      etiquetas: c.etiquetas,
+      responsable: c.propietario?.usuario.nombre ?? null,
+      abiertas: c._count.oportunidades,
+      campos: recortar(c.campos, defs),
+    }));
+    return { defs, contactos };
+  });
+}
+
+export async function cargarContacto(ctx: Contexto, id: string) {
+  return enEmpresa(ctx, async (tx) => {
+    const c = await tx.contacto.findUnique({
+      where: { id },
+      include: {
+        oportunidades: {
+          include: { etapa: { select: { nombre: true } }, embudo: { select: { nombre: true } } },
+          orderBy: { actualizadoEn: 'desc' },
+        },
+      },
+    });
+    if (!c || !(await alcanzaA(ctx, tx, c.propietarioId))) return null;
+    const defs = await definicionesVisibles(ctx, tx, 'CONTACTO');
+    return {
+      defs,
+      responsables: await responsablesAsignables(ctx, tx),
+      contacto: {
+        id: c.id,
+        nombres: c.nombres,
+        apellidos: c.apellidos,
+        email: c.email,
+        telefono: c.telefono,
+        origen: c.origen,
+        etiquetas: c.etiquetas,
+        propietarioId: c.propietarioId,
+        creadoEn: c.creadoEn,
+        campos: recortar(c.campos, defs),
+      },
+      oportunidades: c.oportunidades.map((o) => ({
+        id: o.id,
+        titulo: o.titulo,
+        etapa: o.etapa.nombre,
+        embudo: o.embudo.nombre,
+        estado: o.estado,
+        valor: numero(o.valor),
+      })),
+    };
+  });
+}
+
+export async function datosNuevoContacto(ctx: Contexto) {
+  return enEmpresa(ctx, async (tx) => ({
+    defs: await definicionesVisibles(ctx, tx, 'CONTACTO'),
+    responsables: await responsablesAsignables(ctx, tx),
+  }));
+}
+
+export type ResultadoGuardar = { error: string } | { id: string };
+
+export async function guardarContacto(ctx: Contexto, id: string | null, datos: FormData): Promise<ResultadoGuardar> {
+  const nombres = texto(datos, 'nombres');
+  if (!nombres) return { error: 'Escribe el nombre' };
+  const email = texto(datos, 'email').toLowerCase() || null;
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Correo inválido' };
+
+  return enEmpresa(ctx, async (tx) => {
+    const defsEditables = await definicionesVisibles(ctx, tx, 'CONTACTO');
+    const { valores, errores } = leerValores(defsEditables, entradaCampos(datos));
+    if (Object.keys(errores).length) return { error: Object.values(errores).join('. ') };
+
+    const asignables = await responsablesAsignables(ctx, tx);
+    const pedido = texto(datos, 'propietarioId');
+    const propietarioId = asignables.some((r) => r.id === pedido) ? pedido : ctx.membresiaId;
+
+    const base = {
+      nombres,
+      apellidos: texto(datos, 'apellidos'),
+      email,
+      telefono: texto(datos, 'telefono') || null,
+      origen: texto(datos, 'origen') || null,
+      etiquetas: texto(datos, 'etiquetas').split(',').map((s) => s.trim()).filter(Boolean),
+      propietarioId,
+    };
+
+    if (!id) {
+      const c = await tx.contacto.create({ data: { ...base, empresaId: ctx.empresaId, campos: valores } });
+      return { id: c.id };
+    }
+
+    const actual = await tx.contacto.findUnique({ where: { id } });
+    if (!actual || !(await alcanzaA(ctx, tx, actual.propietarioId))) return { error: 'No encontrado' };
+    await tx.contacto.update({
+      where: { id },
+      data: { ...base, campos: fusionar(actual.campos, valores, defsEditables) },
+    });
+    return { id };
+  });
+}
+
+export async function eliminarContacto(ctx: Contexto, id: string): Promise<boolean> {
+  if (!puede(ctx, 'ELIMINAR')) return false;
+  return enEmpresa(ctx, async (tx) => {
+    const c = await tx.contacto.findUnique({ where: { id } });
+    if (!c || !(await alcanzaA(ctx, tx, c.propietarioId))) return false;
+    await tx.contacto.delete({ where: { id } });
+    await auditar(ctx, tx, 'CONTACTO_ELIMINADO', 'Contacto', id, `${c.nombres} ${c.apellidos}`.trim());
+    return true;
+  });
+}

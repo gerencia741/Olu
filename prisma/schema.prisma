@@ -1,145 +1,281 @@
-// Base de datos del CRM de Financial Freedom.
-// En desarrollo corre sobre SQLite; para la nube se cambia el provider a
-// postgresql y se corre una migracion. Ver README.
+// CRM multiempresa y configurable para cualquier industria.
+//
+// Cada tabla de negocio lleva empresaId. El aislamiento entre empresas se
+// impone en dos capas:
+//   1. La aplicacion solo toca datos de negocio dentro de conEmpresa()
+//      (src/lib/db.ts), que fija la empresa de la sesion en la transaccion.
+//   2. Postgres aplica Row Level Security sobre esa empresa (ver la migracion
+//      "seguridad_por_empresa"). Aunque una consulta olvide filtrar, la base
+//      no devuelve ni acepta filas de otra empresa.
+//
+// Lo que es propio de cada industria (campos de un auto, de una poliza...) no
+// son columnas: son DefinicionCampo + valores JSON en la columna "campos".
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
-/// ADMIN ve todo incluidas comisiones. COACH ve a su equipo sin comisiones.
-/// ASESOR ve solo lo suyo, sin comisiones.
+/// Cada cliente del CRM (tenant).
+model Empresa {
+  id        String   @id @default(cuid())
+  nombre    String
+  slug      String   @unique
+  /// Plantilla con la que arranco: SEGUROS, AUTOS, GENERICA...
+  industria String
+  moneda    String   @default("USD")
+  creadoEn  DateTime @default(now())
+
+  membresias  Membresia[]
+  roles       Rol[]
+  campos      DefinicionCampo[]
+  companias   Compania[]
+  contactos   Contacto[]
+  productos   Producto[]
+  embudos     Embudo[]
+  etapas      Etapa[]
+  oportunidades Oportunidad[]
+  lineas      OportunidadProducto[]
+  auditoria   Auditoria[]
+}
+
+/// Persona que inicia sesion. Es global: una misma persona puede pertenecer a
+/// varias empresas, con un rol distinto en cada una.
 model Usuario {
   id           String   @id @default(cuid())
-  nombre       String
   email        String   @unique
+  nombre       String
   passwordHash String
-  rol          String
   activo       Boolean  @default(true)
+  creadoEn     DateTime @default(now())
 
-  /// Coach al que reporta este asesor.
-  coachId  String?
-  coach    Usuario?  @relation("Equipo", fields: [coachId], references: [id])
-  asesores Usuario[] @relation("Equipo")
+  membresias Membresia[]
+}
 
-  clientes         Cliente[]
-  polizas          Poliza[]
-  cobrosCargados   CobroComision[]
-  eventosAuditoria Auditoria[]
+/// Un usuario dentro de una empresa, con su rol y su supervisor.
+model Membresia {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  usuarioId String
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  rolId     String
+  rol       Rol     @relation(fields: [rolId], references: [id])
 
+  /// Quien supervisa a esta persona (para el alcance EQUIPO).
+  supervisorId String?
+  supervisor   Membresia?  @relation("Equipo", fields: [supervisorId], references: [id])
+  equipo       Membresia[] @relation("Equipo")
+
+  activo   Boolean  @default(true)
   creadoEn DateTime @default(now())
 
-  @@index([coachId])
+  contactos     Contacto[]
+  oportunidades Oportunidad[]
+  auditoria     Auditoria[]
+
+  @@unique([empresaId, usuarioId])
+  @@index([usuarioId])
 }
 
-model Producto {
-  codigo     String  @id
-  nombre     String
-  /// PRIMA_PERIODICA | APORTE_UNICO
-  modalidad  String
-  /// Anios totales de inversion. null en aporte unico.
-  plazoAnios Int?
-  /// Factores de comision vigentes, JSON: [0.65, 0.0675, ...]. Indice 0 = anio 1.
-  factores   String
-  activo     Boolean @default(true)
-
-  polizas Poliza[]
-}
-
-model Cliente {
+/// Roles definidos por cada empresa.
+model Rol {
   id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  nombre    String
+  /// TODO | EQUIPO | PROPIO: que contactos y oportunidades ve.
+  alcance   String
+  /// Lista de permisos (ver src/nucleo/permisos.ts).
+  permisos  String[]
+
+  membresias Membresia[]
+
+  @@unique([empresaId, nombre])
+}
+
+/// Campo que una empresa agrega a contactos, oportunidades, productos o companias.
+model DefinicionCampo {
+  id          String   @id @default(cuid())
+  empresaId   String
+  empresa     Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  /// CONTACTO | COMPANIA | OPORTUNIDAD | PRODUCTO
+  entidad     String
+  /// Nombre interno, estable: es la llave dentro del JSON "campos".
+  clave       String
+  etiqueta    String
+  /// TEXTO | TEXTO_LARGO | NUMERO | MONEDA | FECHA | SI_NO | LISTA | MULTIPLE | EMAIL | TELEFONO | URL
+  tipo        String
+  /// Opciones para LISTA y MULTIPLE.
+  opciones    String[]
+  obligatorio Boolean  @default(false)
+  /// Solo lo ven los roles con el permiso VER_SENSIBLES.
+  sensible    Boolean  @default(false)
+  ayuda       String?
+  orden       Int      @default(0)
+
+  @@unique([empresaId, entidad, clave])
+}
+
+model Compania {
+  id        String   @id @default(cuid())
+  empresaId String
+  empresa   Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  nombre    String
+  sitioWeb  String?
+  telefono  String?
+  campos    Json     @default("{}")
+  creadoEn  DateTime @default(now())
+
+  contactos Contacto[]
+
+  @@index([empresaId])
+}
+
+model Contacto {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
   nombres   String
-  apellidos String
-  documento String  @unique
+  apellidos String   @default("")
   email     String?
   telefono  String?
+  /// De donde llego: web, referido, feria, Facebook...
+  origen    String?
+  etiquetas String[]
 
-  asesorId String
-  asesor   Usuario @relation(fields: [asesorId], references: [id])
+  companiaId String?
+  compania   Compania? @relation(fields: [companiaId], references: [id], onDelete: SetNull)
 
-  polizas  Poliza[]
-  creadoEn DateTime @default(now())
+  /// Responsable. Define quien lo ve segun el alcance del rol.
+  propietarioId String?
+  propietario   Membresia? @relation(fields: [propietarioId], references: [id], onDelete: SetNull)
 
-  @@index([asesorId])
+  campos        Json     @default("{}")
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  oportunidades Oportunidad[]
+
+  @@index([empresaId, propietarioId])
+  @@index([empresaId, email])
 }
 
-model Poliza {
-  id           String @id @default(cuid())
-  numeroPoliza String @unique
+/// Catalogo: lo que vende cada empresa (un auto, una poliza, un servicio...).
+model Producto {
+  id        String   @id @default(cuid())
+  empresaId String
+  empresa   Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  nombre    String
+  sku       String?
+  categoria String?
+  precio    Decimal  @default(0) @db.Decimal(14, 2)
+  /// null = no se controla inventario (servicios, polizas).
+  existencias Int?
+  activo    Boolean  @default(true)
+  campos    Json     @default("{}")
+  creadoEn  DateTime @default(now())
 
-  clienteId String
-  cliente   Cliente @relation(fields: [clienteId], references: [id])
+  lineas OportunidadProducto[]
 
-  /// Asesor que la vendio. Define quien la puede ver.
-  asesorId String
-  asesor   Usuario @relation(fields: [asesorId], references: [id])
+  @@index([empresaId])
+}
 
-  productoCodigo String
-  producto       Producto @relation(fields: [productoCodigo], references: [codigo])
+model Embudo {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  nombre    String
+  orden     Int     @default(0)
 
-  /// Monto de cada aporte del cliente, o el aporte unico completo.
-  prima        Float
-  frecuencia   String
-  fechaEmision DateTime
+  etapas        Etapa[]
+  oportunidades Oportunidad[]
+}
 
-  /// VIGENTE | CAIDA | ANULADA
-  estado     String    @default("VIGENTE")
-  fechaBaja  DateTime?
-  motivoBaja String?
+model Etapa {
+  id           String  @id @default(cuid())
+  empresaId    String
+  empresa      Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  embudoId     String
+  embudo       Embudo  @relation(fields: [embudoId], references: [id], onDelete: Cascade)
+  nombre       String
+  orden        Int
+  /// Probabilidad de cierre (0-100) para el pronostico.
+  probabilidad Int     @default(0)
+  /// ABIERTA | GANADA | PERDIDA
+  tipo         String  @default("ABIERTA")
 
-  /// Copia de los factores al momento de emitir. Si mañana cambia la tabla de
-  /// Investors, las polizas viejas conservan la comision con la que se vendieron.
-  factoresAplicados String
+  oportunidades Oportunidad[]
 
-  /// Ruta del PDF de emision cargado por el asesor.
-  archivoPdf    String?
-  observaciones String?
+  @@index([embudoId])
+}
 
-  cobros CobroComision[]
+/// Un negocio en curso: contacto + productos + valor + etapa del embudo.
+model Oportunidad {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  titulo     String
+  contactoId String
+  contacto   Contacto @relation(fields: [contactoId], references: [id], onDelete: Cascade)
+  embudoId   String
+  embudo     Embudo   @relation(fields: [embudoId], references: [id])
+  etapaId    String
+  etapa      Etapa    @relation(fields: [etapaId], references: [id])
+
+  propietarioId String?
+  propietario   Membresia? @relation(fields: [propietarioId], references: [id], onDelete: SetNull)
+
+  valor        Decimal   @default(0) @db.Decimal(14, 2)
+  /// ABIERTA | GANADA | PERDIDA (copia del tipo de la etapa, para filtrar rapido).
+  estado       String    @default("ABIERTA")
+  cierreEstimado DateTime?
+  cerradaEn    DateTime?
+  motivoPerdida String?
+  campos       Json      @default("{}")
 
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 
-  @@index([asesorId])
-  @@index([estado])
-  @@index([clienteId])
+  lineas OportunidadProducto[]
+
+  @@index([empresaId, embudoId, etapaId])
+  @@index([empresaId, propietarioId])
+  @@index([contactoId])
 }
 
-/// Deposito real recibido de Investors. Solo lo registra el admin.
-model CobroComision {
-  id String @id @default(cuid())
+model OportunidadProducto {
+  id             String      @id @default(cuid())
+  empresaId      String
+  empresa        Empresa     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  oportunidadId  String
+  oportunidad    Oportunidad @relation(fields: [oportunidadId], references: [id], onDelete: Cascade)
+  productoId     String
+  producto       Producto    @relation(fields: [productoId], references: [id])
+  cantidad       Int         @default(1)
+  precioUnitario Decimal     @db.Decimal(14, 2)
 
-  polizaId String
-  poliza   Poliza @relation(fields: [polizaId], references: [id], onDelete: Cascade)
-
-  fecha      DateTime
-  monto      Float
-  referencia String?
-
-  registradoPorId String
-  registradoPor   Usuario @relation(fields: [registradoPorId], references: [id])
-
-  creadoEn DateTime @default(now())
-
-  @@index([polizaId])
+  @@index([oportunidadId])
 }
 
-/// Rastro de cambios sensibles: bajas, reactivaciones, borrados, cambios de tabla.
+/// Rastro de cambios sensibles dentro de cada empresa.
 model Auditoria {
-  id       String @id @default(cuid())
-  usuarioId String
-  usuario   Usuario @relation(fields: [usuarioId], references: [id])
+  id          String     @id @default(cuid())
+  empresaId   String
+  empresa     Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  membresiaId String?
+  membresia   Membresia? @relation(fields: [membresiaId], references: [id], onDelete: SetNull)
+  accion      String
+  entidad     String
+  entidadId   String
+  detalle     String?
+  creadoEn    DateTime   @default(now())
 
-  accion   String
-  entidad  String
-  entidadId String
-  detalle  String?
-
-  creadoEn DateTime @default(now())
-
-  @@index([entidad, entidadId])
+  @@index([empresaId, entidad, entidadId])
 }

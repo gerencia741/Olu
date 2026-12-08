@@ -1,136 +1,110 @@
-# Sistema FF
+# CRM multiempresa
 
-CRM de Financial Freedom: emisión de pólizas, cálculo de la comisión que Investors
-paga a FF y cartera por cobrar.
+CRM configurable para cualquier industria: el mismo sistema sirve a una
+asesora de seguros, a una concesionaria de autos o a cualquier negocio que
+venda algo. Cada empresa cliente (tenant) tiene sus datos aislados y adapta el
+CRM a lo que vende sin tocar código.
 
-## Cómo se calcula la comisión
+Financial Freedom es la primera empresa que lo usa (plantilla *Seguros e
+inversión*). La lógica de comisiones de Investors y la lectura de pólizas en
+PDF quedaron en `src/modulos/seguros/` y se volverán a conectar como módulo de
+esa plantilla.
 
-Por cada año de póliza dentro del período comisionable:
+## Qué configura cada empresa
 
-    comisión del año = aporte anualizado de ese año × factor del año
-
-El factor sale de la tabla de comisiones, que depende del producto y del plazo.
-El período comisionable llega hasta el año 5 en todos los productos de prima
-periódica; PLATS, que es de aporte único, solo paga en el año 1.
-
-Ejemplo — EVO 20 con prima de $500 mensuales:
-
-| | |
+| Pieza | Para qué |
 |---|---|
-| Aporte anualizado | $6.000 |
-| Inversión en los 5 primeros años | $30.000 |
-| Año 1 · 65,00% | $3.900 |
-| Año 2 · 6,75% | $405 |
-| Año 3 · 6,25% | $375 |
-| Año 4 · 2,80% | $168 |
-| Año 5 · 1,80% | $108 |
-| **Comisión total** | **$4.956** |
+| **Campos personalizados** | Datos propios en contactos, oportunidades, productos y compañías (texto, número, moneda, fecha, sí/no, listas…). Un campo puede ser **confidencial**. |
+| **Catálogo de productos** | Lo que vende: autos con VIN y kilometraje, pólizas con aseguradora y plazo, servicios… con o sin inventario. |
+| **Embudos y etapas** | Uno o varios procesos de venta, cada etapa con su probabilidad de cierre. |
+| **Roles** | Qué ve cada rol (toda la empresa, su equipo o solo lo suyo) y qué puede hacer. |
+| **Usuarios y equipos** | Cada persona tiene un supervisor; una misma persona puede estar en varias empresas. |
 
-La comisión **se devenga conforme el cliente aporta**, no se cobra adelantada.
+Una empresa nueva arranca desde una **plantilla por industria**
+(`src/nucleo/plantillas.ts`): *General*, *Seguros e inversión* y
+*Concesionaria de vehículos*. Agregar una industria es agregar un objeto ahí.
 
-### Estados de la póliza
+## Seguridad: las tres reglas que no se rompen
 
-| Estado | Comisión esperada |
-|---|---|
-| `VIGENTE` | proyección completa del período comisionable |
-| `CAIDA` | solo lo devengado hasta la fecha de baja |
-| `ANULADA` | cero |
+1. **Aislamiento entre empresas en la base de datos.** Todo dato de negocio se
+   lee y escribe dentro de `conEmpresa()` (`src/lib/db.ts`), que fija la
+   empresa en la transacción y cambia al rol `crm_app`. Postgres aplica Row
+   Level Security: aunque una consulta olvide filtrar, la base no devuelve ni
+   acepta filas de otra empresa. `comoSistema()` salta esa protección y solo
+   se usa para login, cambio de empresa y altas. Lo prueban
+   `tests/db/aislamiento.test.ts`.
+2. **Lo confidencial no llega al navegador.** Los valores de campos
+   confidenciales se recortan al armar el modelo de vista (`recortar()` en
+   `src/nucleo/campos.ts`), no al pintar: todo objeto que una página de
+   servidor entrega a React viaja al navegador aunque no se muestre. Al guardar,
+   `fusionar()` conserva los valores que el usuario no podía ver.
+3. **El alcance del rol va en toda consulta** de contactos y oportunidades
+   (`filtroResponsable` / `alcanzaA` en `src/lib/contexto.ts`).
 
-Una póliza caída sale de la inversión futura y de la proyección, pero conserva lo
-ya devengado (si el cliente pagó 13 cuotas, FF ganó por esas 13) y queda en el
-historial para saber qué se perdió y quién lo vendió. El borrado definitivo
-existe pero es solo para gerencia y para registros cargados por error.
-
-### Cartera por cobrar
-
-    cartera por cobrar = comisión esperada − comisión ya depositada por Investors
-
-Se reporta además `devengadaPorCobrar`: la parte ya ganada y todavía sin
-depositar, que es lo exigible hoy.
-
-### La tabla de comisiones se congela por póliza
-
-Cada póliza guarda una copia de los factores vigentes el día que se emitió
-(`factoresAplicados`). Si mañana Investors cambia la tabla, los negocios ya
-vendidos conservan la comisión con la que se vendieron.
-
-## Verificación del PDF
-
-El asesor llena el formulario a mano y adjunta el PDF de emisión. El sistema lee
-el PDF y compara número de póliza, nombre del cliente, producto, prima,
-frecuencia y fecha de emisión. Si algo no coincide, no guarda: muestra las
-diferencias. Se puede guardar de todos modos, pero queda en auditoría.
-
-Probado contra pólizas reales de Investors Trust en los tres formatos (Evolution,
-S&P 500 Index y Platinum). El mapeo de códigos es `EVO25` → `EVO_25`,
-`SPX20-X` → `SP_20`, `PLATS` → `PLATS`. Las fechas del PDF son día/mes/año.
-
-Si el PDF no se puede leer, la póliza se guarda igual y queda anotada como no
-verificada: la verificación no debe bloquear la carga de un negocio.
-
-## Roles
-
-- **Asesor**: sus clientes y sus pólizas. Sin ningún dato de comisión.
-- **Coach**: lo mismo, ampliado a los asesores a su cargo. Sin comisiones.
-- **Admin**: todo, más cartera, tabla de comisiones, usuarios y auditoría.
-
-El recorte de los campos de comisión se hace en `src/lib/consultas.ts`, al armar
-el modelo de vista: si el rol no puede ver comisiones, el campo `comision` no se
-crea. **No basta con esconder columnas en pantalla**: todo objeto que una página
-de servidor entrega al árbol de React viaja al navegador dentro del payload,
-aunque no se pinte.
-
-> En modo desarrollo (`npm run dev`) React agrega un canal de depuración que sí
-> serializa valores internos del servidor, incluidas las filas crudas de la base.
-> Eso desaparece en la compilación de producción, pero por eso **el servidor de
-> desarrollo nunca debe quedar expuesto a los asesores**.
+> En modo desarrollo React agrega un canal de depuración que serializa valores
+> internos del servidor. Desaparece en producción, pero el servidor de
+> desarrollo nunca debe quedar expuesto a usuarios reales.
 
 ## Estructura
 
-    src/dominio/            lógica pura, sin dependencias de servidor
-      tipos.ts              tipos del negocio
-      comisiones.ts         motor de cálculo por póliza
-      cartera.ts            agregados y totales
-      verificacion-pdf.ts   reglas para contrastar el PDF
-    src/lib/                acceso a datos, sesión y permisos
-      consultas.ts          única puerta de entrada a los datos de pólizas
-      permisos.ts           alcance por rol
-      pdf-poliza.ts         lectura del PDF de Investors
-    src/app/                pantallas
-    src/datos/              tabla de comisiones de arranque (semilla)
-    prisma/                 esquema y carga inicial
-    tests/                  casos verificados contra la tabla real
+    src/nucleo/        lógica pura y probada: campos, permisos, plantillas, equipos
+    src/lib/db.ts      única puerta a la base (conEmpresa / comoSistema)
+    src/lib/contexto.ts  quién pide, en qué empresa, con qué permisos
+    src/lib/datos/     modelos de vista por entidad (aquí se recorta lo confidencial)
+    src/app/           pantallas
+    src/modulos/seguros/  motor de comisiones y lectura de PDF (por conectar)
+    prisma/            esquema, migraciones (incluida la de RLS) y semilla
+    tests/             pruebas sin base; tests/db/ pruebas contra Postgres
 
-## Poner en marcha
+## Poner en marcha (desarrollo)
+
+No hace falta instalar Postgres: `npm run db:servidor` levanta uno embebido en
+`.pgdata/`, puerto 5433. Déjalo corriendo en una terminal aparte.
 
 ```bash
 npm install
-npx prisma db push
-npm run db:seed
-npm run dev
+npm run db:servidor      # terminal 1, se queda corriendo
+npx prisma migrate dev   # terminal 2: crea las tablas y la seguridad
+npm run db:seed          # dos empresas de demostración
+npm run dev              # http://localhost:3000
 ```
 
-Queda en http://localhost:3000. Usuarios de arranque (clave `Cambiar123*`,
-cámbiala al entrar desde **Mi cuenta**):
+`.env` necesita:
 
-| Correo | Rol |
-|---|---|
-| gerencia@titania.com.ec | Admin |
-| coach@financialfreedom.ec | Coach |
-| asesor1@financialfreedom.ec / asesor2@… | Asesor |
+    DATABASE_URL="postgresql://postgres:postgres@localhost:5433/crm?schema=public"
+    SESSION_SECRET="<cadena aleatoria de 32+ caracteres>"
 
-La carga inicial trae 4 clientes de demostración con póliza. Bórralos desde el
-sistema antes de empezar a usarlo de verdad.
+Usuarios de la semilla (clave `Cambiar123*`):
 
-    npm test        # 19 casos sobre el motor de cálculo y la lectura del PDF
+| Correo | Empresa | Rol |
+|---|---|---|
+| gerencia@titania.com.ec | las dos | Administrador / Gerente |
+| coach@financialfreedom.ec | Financial Freedom | Coach |
+| asesor1@ / asesor2@financialfreedom.ec | Financial Freedom | Asesor |
+| jefe@autosdelvalle.test | Autos del Valle (demo) | Jefe de ventas |
+| vendedor1@ / vendedor2@autosdelvalle.test | Autos del Valle (demo) | Vendedor |
+
+```bash
+npm test          # campos personalizados y motor de seguros
+npm run test:db   # aislamiento entre empresas (necesita db:servidor)
+```
 
 ## Pendiente para salir a la nube
 
-1. **Base de datos**: hoy corre en SQLite (`prisma/dev.db`). Para la nube hay que
-   cambiar el `provider` a `postgresql` en `prisma/schema.prisma` y correr una
-   migración.
-2. **Los PDF se guardan en disco** (`subidas/`). En la nube el disco es efímero:
-   hay que moverlos a almacenamiento de objetos (S3, Vercel Blob o similar).
-3. **`SESSION_SECRET`**: el `.env` trae un valor de relleno. En producción tiene
-   que ser una cadena larga y aleatoria, distinta y fuera del repositorio.
-4. **Respaldos** de la base, que es donde vive la cartera.
+1. **Postgres administrado** (Neon, Supabase, RDS…). El usuario con que se
+   conecta la aplicación debe poder cambiar al rol de la app:
+   `GRANT crm_app TO <usuario_de_la_app>;`
+2. **`SESSION_SECRET`** real, fuera del repositorio.
+3. **Respaldos** automáticos de la base.
+4. **Alta de empresas desde la web** (hoy se crean con la semilla o con
+   `crearEmpresa()` en `src/lib/alta.ts`) y cobro de suscripciones: fase 7.
+
+## Fases
+
+1. **Núcleo multiempresa** ← esta versión
+2. Actividades: tareas, notas e historial por contacto
+3. Conversaciones: WhatsApp Business y correo en una bandeja
+4. Automatizaciones configurables
+5. Agenda, formularios y páginas de captura
+6. Módulos por industria (seguros: comisiones, cartera y PDF)
+7. Venta del software: alta de clientes, planes y cobro

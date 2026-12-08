@@ -6,3 +6,4 @@ subidas/
 .next/
 *.db
 *.db-journal
+.pgdata/

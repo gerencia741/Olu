@@ -1,0 +1,71 @@
+/* Piezas del CRM genérico: tablero, pestañas, campos personalizados. */
+
+.tenue { color: var(--texto-suave); font-size: 12px; }
+.miga { margin: 0 0 6px; font-size: 13px; }
+.miga a { text-decoration: none; }
+.ayuda { font-size: 12px; color: var(--texto-suave); }
+
+.selector-empresa { display: flex; gap: 6px; margin-top: 12px; padding: 0 4px; }
+.selector-empresa select { flex: 1; min-width: 0; padding: 6px 8px; font-size: 13px; }
+.selector-empresa button { padding: 6px 10px; font-size: 13px; }
+
+.busqueda { display: flex; gap: 8px; margin-bottom: 14px; max-width: 560px; }
+.busqueda input { flex: 1; min-width: 0; }
+.tabla-desplazable { overflow-x: auto; }
+tr.inactivo td { opacity: 0.55; }
+
+.dos-columnas { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.grupo-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding-top: 14px; border-top: 1px dashed var(--borde); }
+.grupo-campos .campo:has(textarea), .grupo-campos .campo:has(.opciones) { grid-column: 1 / -1; }
+.pareja.tres { grid-template-columns: 1fr 1fr 1fr; }
+.candado { font-weight: 500; color: #8a5a00; font-size: 12px; }
+.opciones { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.opcion { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 400; }
+.opcion.bloque { display: flex; padding: 3px 0; }
+fieldset.lineas { border: 1px solid var(--borde); border-radius: var(--radio); padding: 10px 14px 14px; display: grid; gap: 8px; margin: 0; }
+fieldset.lineas legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+.linea { display: grid; grid-template-columns: 1fr 90px; gap: 8px; }
+
+.pestanas { display: flex; gap: 4px; border-bottom: 1px solid var(--borde); margin: 0 0 18px; flex-wrap: wrap; }
+.pestanas a { padding: 8px 14px; text-decoration: none; color: var(--texto-suave); font-size: 14px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.pestanas a.activo { color: var(--primario); border-bottom-color: var(--primario); font-weight: 600; }
+.segmentos { display: inline-flex; background: #eceef1; border-radius: 9px; padding: 3px; margin-bottom: 14px; flex-wrap: wrap; }
+.segmentos a { padding: 6px 12px; border-radius: 7px; text-decoration: none; color: var(--texto); font-size: 13px; }
+.segmentos a.activo { background: var(--superficie); box-shadow: var(--sombra); font-weight: 600; }
+
+details summary { cursor: pointer; }
+details.agregar { margin-top: 10px; }
+details.agregar > summary { color: var(--primario); font-size: 14px; font-weight: 600; margin-bottom: 10px; }
+.acciones-fila { display: flex; gap: 6px; justify-content: flex-end; align-items: flex-start; }
+.acciones-fila form { margin: 0; }
+button.mini { padding: 4px 9px; font-size: 12px; }
+button:disabled { opacity: 0.45; cursor: default; filter: none; }
+form.en-linea { display: flex; flex-direction: column; gap: 4px; }
+form.en-linea .fila-acciones button,
+form.peligro-form .fila-acciones button { background: var(--superficie); color: var(--alerta); border-color: #f0cdc0; }
+form.en-linea .fila-acciones button { padding: 4px 9px; font-size: 12px; }
+form.en-linea .error, form.en-linea .aviso { padding: 4px 8px; font-size: 12px; max-width: 220px; }
+
+.barra-valor { height: 8px; border-radius: 4px; background: var(--primario); opacity: 0.75; min-width: 2px; }
+
+/* Sin esto el tablero ancho empuja la pagina entera hacia los lados. */
+.contenido { min-width: 0; }
+
+.tablero { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 12px; align-items: flex-start; }
+.columna { flex: 0 0 248px; background: #eef0f3; border-radius: var(--radio); padding: 10px; min-height: 160px; display: flex; flex-direction: column; gap: 8px; border: 2px solid transparent; transition: border-color 0.1s; }
+.columna.sobre { border-color: var(--primario); background: var(--primario-suave); }
+.columna.GANADA { background: #e9f6ef; }
+.columna.PERDIDA { background: #f8eeea; }
+.columna header { padding: 2px 4px 6px; }
+.nombre-columna { font-weight: 650; font-size: 14px; }
+.cuenta { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--superficie); font-size: 12px; text-align: center; color: var(--texto-suave); }
+.tarjeta-op { background: var(--superficie); border: 1px solid var(--borde); border-radius: 8px; padding: 10px 12px; box-shadow: var(--sombra); cursor: grab; font-size: 14px; }
+.tarjeta-op:active { cursor: grabbing; }
+.tarjeta-op a { font-weight: 600; text-decoration: none; color: var(--texto); }
+.tarjeta-op a:hover { color: var(--primario); }
+.mover-a { width: 100%; margin-top: 8px; padding: 4px 6px; font-size: 12px; color: var(--texto-suave); background: var(--fondo); }
+.pie-op { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 760px) {
+  .dos-columnas, .grupo-campos, .pareja.tres { grid-template-columns: 1fr; }
+}

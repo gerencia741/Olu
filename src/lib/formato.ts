@@ -1,16 +1,5 @@
-export function dinero(monto: number): string {
-  return new Intl.NumberFormat('es-EC', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-  }).format(monto);
-}
-
-export function porcentaje(fraccion: number): string {
-  return new Intl.NumberFormat('es-EC', {
-    style: 'percent',
-    minimumFractionDigits: 2,
-  }).format(fraccion);
+export function dinero(monto: number, moneda = 'USD'): string {
+  return new Intl.NumberFormat('es-EC', { style: 'currency', currency: moneda, maximumFractionDigits: 0 }).format(monto);
 }
 
 export function fecha(valor: Date | string): string {
@@ -18,20 +7,8 @@ export function fecha(valor: Date | string): string {
   return new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeZone: 'UTC' }).format(d);
 }
 
-/** YYYY-MM-DD en UTC, que es el formato que espera el motor de calculo. */
-export function isoFecha(valor: Date): string {
-  return valor.toISOString().slice(0, 10);
-}
-
 export const ETIQUETA_ESTADO: Record<string, string> = {
-  VIGENTE: 'Vigente',
-  CAIDA: 'Caída',
-  ANULADA: 'Anulada',
-};
-
-export const ETIQUETA_FRECUENCIA: Record<string, string> = {
-  MENSUAL: 'Mensual',
-  TRIMESTRAL: 'Trimestral',
-  SEMESTRAL: 'Semestral',
-  ANUAL: 'Anual',
+  ABIERTA: 'Abierta',
+  GANADA: 'Ganada',
+  PERDIDA: 'Perdida',
 };
