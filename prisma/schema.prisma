@@ -1,0 +1,145 @@
+// Base de datos del CRM de Financial Freedom.
+// En desarrollo corre sobre SQLite; para la nube se cambia el provider a
+// postgresql y se corre una migracion. Ver README.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// ADMIN ve todo incluidas comisiones. COACH ve a su equipo sin comisiones.
+/// ASESOR ve solo lo suyo, sin comisiones.
+model Usuario {
+  id           String   @id @default(cuid())
+  nombre       String
+  email        String   @unique
+  passwordHash String
+  rol          String
+  activo       Boolean  @default(true)
+
+  /// Coach al que reporta este asesor.
+  coachId  String?
+  coach    Usuario?  @relation("Equipo", fields: [coachId], references: [id])
+  asesores Usuario[] @relation("Equipo")
+
+  clientes         Cliente[]
+  polizas          Poliza[]
+  cobrosCargados   CobroComision[]
+  eventosAuditoria Auditoria[]
+
+  creadoEn DateTime @default(now())
+
+  @@index([coachId])
+}
+
+model Producto {
+  codigo     String  @id
+  nombre     String
+  /// PRIMA_PERIODICA | APORTE_UNICO
+  modalidad  String
+  /// Anios totales de inversion. null en aporte unico.
+  plazoAnios Int?
+  /// Factores de comision vigentes, JSON: [0.65, 0.0675, ...]. Indice 0 = anio 1.
+  factores   String
+  activo     Boolean @default(true)
+
+  polizas Poliza[]
+}
+
+model Cliente {
+  id        String  @id @default(cuid())
+  nombres   String
+  apellidos String
+  documento String  @unique
+  email     String?
+  telefono  String?
+
+  asesorId String
+  asesor   Usuario @relation(fields: [asesorId], references: [id])
+
+  polizas  Poliza[]
+  creadoEn DateTime @default(now())
+
+  @@index([asesorId])
+}
+
+model Poliza {
+  id           String @id @default(cuid())
+  numeroPoliza String @unique
+
+  clienteId String
+  cliente   Cliente @relation(fields: [clienteId], references: [id])
+
+  /// Asesor que la vendio. Define quien la puede ver.
+  asesorId String
+  asesor   Usuario @relation(fields: [asesorId], references: [id])
+
+  productoCodigo String
+  producto       Producto @relation(fields: [productoCodigo], references: [codigo])
+
+  /// Monto de cada aporte del cliente, o el aporte unico completo.
+  prima        Float
+  frecuencia   String
+  fechaEmision DateTime
+
+  /// VIGENTE | CAIDA | ANULADA
+  estado     String    @default("VIGENTE")
+  fechaBaja  DateTime?
+  motivoBaja String?
+
+  /// Copia de los factores al momento de emitir. Si mañana cambia la tabla de
+  /// Investors, las polizas viejas conservan la comision con la que se vendieron.
+  factoresAplicados String
+
+  /// Ruta del PDF de emision cargado por el asesor.
+  archivoPdf    String?
+  observaciones String?
+
+  cobros CobroComision[]
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  @@index([asesorId])
+  @@index([estado])
+  @@index([clienteId])
+}
+
+/// Deposito real recibido de Investors. Solo lo registra el admin.
+model CobroComision {
+  id String @id @default(cuid())
+
+  polizaId String
+  poliza   Poliza @relation(fields: [polizaId], references: [id], onDelete: Cascade)
+
+  fecha      DateTime
+  monto      Float
+  referencia String?
+
+  registradoPorId String
+  registradoPor   Usuario @relation(fields: [registradoPorId], references: [id])
+
+  creadoEn DateTime @default(now())
+
+  @@index([polizaId])
+}
+
+/// Rastro de cambios sensibles: bajas, reactivaciones, borrados, cambios de tabla.
+model Auditoria {
+  id       String @id @default(cuid())
+  usuarioId String
+  usuario   Usuario @relation(fields: [usuarioId], references: [id])
+
+  accion   String
+  entidad  String
+  entidadId String
+  detalle  String?
+
+  creadoEn DateTime @default(now())
+
+  @@index([entidad, entidadId])
+}
