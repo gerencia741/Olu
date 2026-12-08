@@ -5,6 +5,8 @@ import { fusionar, leerValores, recortar, type Valores } from '@/nucleo/campos.t
 import { historial, registrarEvento } from './actividades.ts';
 import { conversacionesDeContacto } from './conversaciones.ts';
 import { canalesActivos } from './canales.ts';
+import { emitir } from './automatizaciones.ts';
+import type { Evento } from '@/automatizaciones/reglas.ts';
 
 export interface FilaContacto {
   id: string;
@@ -117,7 +119,8 @@ export async function guardarContacto(ctx: Contexto, id: string | null, datos: F
   const email = texto(datos, 'email').toLowerCase() || null;
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Correo inválido' };
 
-  return enEmpresa(ctx, async (tx) => {
+  const eventos: Evento[] = [];
+  const r = await enEmpresa(ctx, async (tx): Promise<ResultadoGuardar> => {
     const defsEditables = await definicionesVisibles(ctx, tx, 'CONTACTO');
     const { valores, errores } = leerValores(defsEditables, entradaCampos(datos));
     if (Object.keys(errores).length) return { error: Object.values(errores).join('. ') };
@@ -143,6 +146,7 @@ export async function guardarContacto(ctx: Contexto, id: string | null, datos: F
         titulo: 'Contacto creado',
         detalle: base.origen ? `Origen: ${base.origen}` : null,
       });
+      eventos.push({ tipo: 'CONTACTO_CREADO', contactoId: c.id, origen: base.origen });
       return { id: c.id };
     }
 
@@ -158,6 +162,8 @@ export async function guardarContacto(ctx: Contexto, id: string | null, datos: F
     }
     return { id };
   });
+  await emitir(ctx.empresaId, eventos);
+  return r;
 }
 
 export async function eliminarContacto(ctx: Contexto, id: string): Promise<boolean> {

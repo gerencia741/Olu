@@ -32,21 +32,23 @@ model Empresa {
   zonaHoraria String   @default("America/Guayaquil")
   creadoEn    DateTime @default(now())
 
-  membresias     Membresia[]
-  roles          Rol[]
-  campos         DefinicionCampo[]
-  companias      Compania[]
-  contactos      Contacto[]
-  productos      Producto[]
-  embudos        Embudo[]
-  etapas         Etapa[]
-  oportunidades  Oportunidad[]
-  lineas         OportunidadProducto[]
-  actividades    Actividad[]
-  auditoria      Auditoria[]
-  canales        Canal[]
-  conversaciones Conversacion[]
-  mensajes       Mensaje[]
+  membresias       Membresia[]
+  roles            Rol[]
+  campos           DefinicionCampo[]
+  companias        Compania[]
+  contactos        Contacto[]
+  productos        Producto[]
+  embudos          Embudo[]
+  etapas           Etapa[]
+  oportunidades    Oportunidad[]
+  lineas           OportunidadProducto[]
+  actividades      Actividad[]
+  auditoria        Auditoria[]
+  canales          Canal[]
+  conversaciones   Conversacion[]
+  mensajes         Mensaje[]
+  automatizaciones Automatizacion[]
+  ejecuciones      EjecucionAutomatizacion[]
 }
 
 /// Persona que inicia sesion. Es global: una misma persona puede pertenecer a
@@ -173,6 +175,7 @@ model Contacto {
   oportunidades  Oportunidad[]
   actividades    Actividad[]
   conversaciones Conversacion[]
+  ejecuciones    EjecucionAutomatizacion[]
 
   @@index([empresaId, propietarioId])
   @@index([empresaId, email])
@@ -410,4 +413,63 @@ model Mensaje {
 
   @@unique([empresaId, idExterno])
   @@index([conversacionId, creadoEn])
+}
+
+/// Regla "cuando pase X, haz Y": un disparador y una lista de pasos.
+model Automatizacion {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  nombre String
+  activa Boolean @default(false)
+
+  /// CONTACTO_CREADO | MENSAJE_RECIBIDO | OPORTUNIDAD_EN_ETAPA
+  disparador String
+  /// Filtros del disparador (canal, palabras, etapa...). Ver src/automatizaciones/reglas.ts.
+  filtro     Json   @default("{}")
+  /// Lista de pasos validada con zod al guardar.
+  pasos      Json   @default("[]")
+
+  /// Si es true, un mismo contacto la recorre una sola vez en su vida.
+  unaVezPorContacto Boolean @default(true)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  ejecuciones EjecucionAutomatizacion[]
+}
+
+/// Un contacto recorriendo una automatizacion.
+model EjecucionAutomatizacion {
+  id               String         @id @default(cuid())
+  empresaId        String
+  empresa          Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  automatizacionId String
+  automatizacion   Automatizacion @relation(fields: [automatizacionId], references: [id], onDelete: Cascade)
+  contactoId       String
+  contacto         Contacto       @relation(fields: [contactoId], references: [id], onDelete: Cascade)
+  /// Oportunidad que la disparo o que creo un paso (si hay).
+  oportunidadId    String?
+
+  /// Copia de los pasos al empezar: editar la automatizacion no cambia las que ya corren.
+  pasos       Json
+  paso        Int       @default(0)
+  /// EN_CURSO | ESPERANDO | TERMINADA | DETENIDA | FALLIDA
+  estado      String    @default("EN_CURSO")
+  /// Cuando toca el siguiente paso.
+  proximaEn   DateTime?
+  /// Mientras un proceso la ejecuta, otro no la toma.
+  tomadaHasta DateTime?
+  /// Cuantos eventos en cadena llevaron hasta aqui (evita bucles).
+  profundidad Int       @default(0)
+  /// Lo que hizo cada paso.
+  registro    Json      @default("[]")
+  error       String?
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  @@index([estado, proximaEn])
+  @@index([empresaId, automatizacionId, contactoId])
 }

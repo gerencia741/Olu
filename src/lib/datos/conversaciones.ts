@@ -19,6 +19,8 @@ import {
 import { enviarPlantilla, enviarTexto, type CredencialesWhatsApp } from '@/canales/whatsapp.ts';
 import { enviarCorreo, type CredencialesCorreo } from '@/canales/correo.ts';
 import type { Estado } from '@/componentes/Formulario.tsx';
+import type { Evento } from '@/automatizaciones/reglas.ts';
+import { emitir } from './automatizaciones.ts';
 
 export type Filtro = 'abiertas' | 'no-leidas' | 'cerradas';
 
@@ -291,39 +293,146 @@ export async function enviarEnConversacion(ctx: Contexto, id: string, datos: For
   if ('error' in previo) return { error: previo.error };
 
   // La llamada al proveedor va fuera de la transacción: puede tardar.
-  let idExterno: string | null = null;
-  let error: string | null = null;
-  try {
-    if (previo.tipo === 'PRUEBA') {
-      idExterno = `prueba-${randomBytes(8).toString('hex')}`;
-    } else if (!previo.canal.credenciales) {
-      throw new Error('El canal no tiene credenciales configuradas.');
-    } else if (previo.tipo === 'WHATSAPP') {
-      const cred = descifrar<CredencialesWhatsApp>(previo.canal.credenciales);
-      idExterno = previo.usarPlantilla
-        ? await enviarPlantilla(cred, previo.canal.identificador, previo.para, plantilla, idioma)
-        : await enviarTexto(cred, previo.canal.identificador, previo.para, cuerpo);
-    } else {
-      idExterno = await enviarCorreo(descifrar<CredencialesCorreo>(previo.canal.credenciales), {
-        de: previo.canal.identificador,
-        nombreRemitente: `${ctx.nombre} · ${ctx.empresa.nombre}`,
-        para: previo.para,
-        asunto: previo.asunto ?? '',
-        texto: cuerpo,
-        enRespuestaA: previo.enRespuestaA,
-      });
-    }
-  } catch (e) {
-    error = (e instanceof Error ? e.message : 'No se pudo enviar').slice(0, 500);
-  }
-
+  const r = await entregar({
+    ...previo,
+    cuerpo,
+    plantilla,
+    idioma,
+    nombreRemitente: `${ctx.nombre} · ${ctx.empresa.nombre}`,
+  });
   await enEmpresa(ctx, (tx) =>
     tx.mensaje.update({
       where: { id: previo.mensajeId },
-      data: error ? { estado: 'FALLIDO', error } : { estado: 'ENVIADO', idExterno },
+      data: r.error ? { estado: 'FALLIDO', error: r.error } : { estado: 'ENVIADO', idExterno: r.idExterno },
     }),
   );
-  return error ? { error: `No se envió: ${error}` } : { ok: 'Enviado.' };
+  return r.error ? { error: `No se envió: ${r.error}` } : { ok: 'Enviado.' };
+}
+
+/** Llama al proveedor del canal. Nunca lanza: devuelve el error en palabras. */
+async function entregar(d: {
+  tipo: TipoCanal;
+  canal: { identificador: string; credenciales: string | null };
+  para: string;
+  asunto: string | null;
+  cuerpo: string;
+  usarPlantilla: boolean;
+  plantilla: string;
+  idioma: string;
+  enRespuestaA: string | null;
+  nombreRemitente: string;
+}): Promise<{ idExterno: string; error?: undefined } | { error: string; idExterno?: undefined }> {
+  try {
+    if (d.tipo === 'PRUEBA') return { idExterno: `prueba-${randomBytes(8).toString('hex')}` };
+    if (!d.canal.credenciales) throw new Error('El canal no tiene credenciales configuradas.');
+    if (d.tipo === 'WHATSAPP') {
+      const cred = descifrar<CredencialesWhatsApp>(d.canal.credenciales);
+      return {
+        idExterno: d.usarPlantilla
+          ? await enviarPlantilla(cred, d.canal.identificador, d.para, d.plantilla, d.idioma)
+          : await enviarTexto(cred, d.canal.identificador, d.para, d.cuerpo),
+      };
+    }
+    return {
+      idExterno: await enviarCorreo(descifrar<CredencialesCorreo>(d.canal.credenciales), {
+        de: d.canal.identificador,
+        nombreRemitente: d.nombreRemitente,
+        para: d.para,
+        asunto: d.asunto ?? '',
+        texto: d.cuerpo,
+        enRespuestaA: d.enRespuestaA,
+      }),
+    };
+  } catch (e) {
+    return { error: (e instanceof Error ? e.message : 'No se pudo enviar').slice(0, 500) };
+  }
+}
+
+/**
+ * Envío que hace una automatización: sin persona detrás, por el canal elegido,
+ * siguiendo la conversación existente o abriendo una. Devuelve el error en
+ * palabras si no se pudo (sin teléfono, fuera de la ventana de WhatsApp...).
+ */
+export async function enviarAutomatico(
+  empresaId: string,
+  d: { contactoId: string; canalId: string; texto: string; asunto: string; plantilla: string; idioma: string },
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const previo = await comoEmpresa(empresaId, async (tx) => {
+    const [contacto, canal, empresa] = await Promise.all([
+      tx.contacto.findUnique({ where: { id: d.contactoId }, select: { id: true, telefono: true, email: true } }),
+      tx.canal.findUnique({
+        where: { id: d.canalId },
+        select: { id: true, tipo: true, nombre: true, identificador: true, credenciales: true, activo: true },
+      }),
+      tx.empresa.findUnique({ where: { id: empresaId }, select: { nombre: true } }),
+    ]);
+    if (!contacto) return { error: 'El contacto ya no existe.' };
+    if (!canal || !canal.activo) return { error: 'El canal no existe o está desactivado.' };
+
+    const tipo = tipoDe(canal.tipo);
+    const telefono = soloDigitos(contacto.telefono ?? '');
+    const correo = contacto.email ? normalizarCorreo(contacto.email) : '';
+    const direccion = tipo === 'CORREO' ? correo : tipo === 'WHATSAPP' ? telefono : telefono || correo;
+    if (!direccion) return { error: tipo === 'CORREO' ? 'El contacto no tiene correo.' : 'El contacto no tiene teléfono.' };
+
+    let conv = await tx.conversacion.findUnique({
+      where: { canalId_direccion: { canalId: canal.id, direccion } },
+      select: { id: true, contactoId: true, ultimoEntranteEn: true },
+    });
+    if (conv && conv.contactoId !== contacto.id) return { error: 'Esa dirección es de otro contacto.' };
+
+    const usarPlantilla = tipo === 'WHATSAPP' && !ventanaAbierta(conv?.ultimoEntranteEn ?? null, new Date());
+    if (usarPlantilla && !d.plantilla) {
+      return { error: 'Fuera de la ventana de 24 h de WhatsApp y el paso no tiene plantilla.' };
+    }
+    if (!usarPlantilla && !d.texto) return { error: 'El paso no tiene texto.' };
+
+    conv ??= await tx.conversacion.create({
+      data: { empresaId, canalId: canal.id, contactoId: contacto.id, direccion },
+      select: { id: true, contactoId: true, ultimoEntranteEn: true },
+    });
+    const anterior = await tx.mensaje.findFirst({
+      where: { conversacionId: conv.id, asunto: { not: null } },
+      select: { asunto: true, idExterno: true, sentido: true },
+      orderBy: { creadoEn: 'desc' },
+    });
+    const asunto =
+      tipo === 'CORREO'
+        ? d.asunto || (anterior?.asunto ? responderA(anterior.asunto) : `Mensaje de ${empresa?.nombre ?? ''}`.trim())
+        : null;
+    const m = await tx.mensaje.create({
+      data: {
+        empresaId,
+        conversacionId: conv.id,
+        sentido: 'SALIENTE',
+        asunto,
+        cuerpo: usarPlantilla ? `Plantilla «${d.plantilla}» (${d.idioma})` : d.texto,
+        estado: 'PENDIENTE',
+      },
+      select: { id: true },
+    });
+    await tx.conversacion.update({ where: { id: conv.id }, data: { ultimoMensajeEn: new Date(), cerrada: false } });
+    return {
+      mensajeId: m.id,
+      tipo,
+      canal,
+      para: direccion,
+      asunto,
+      usarPlantilla,
+      enRespuestaA: anterior?.sentido === 'ENTRANTE' ? anterior.idExterno : null,
+      nombreRemitente: empresa?.nombre ?? 'olú',
+    };
+  });
+  if ('error' in previo) return { ok: false, error: previo.error ?? 'No se pudo enviar.' };
+
+  const r = await entregar({ ...previo, cuerpo: d.texto, plantilla: d.plantilla, idioma: d.idioma });
+  await comoEmpresa(empresaId, (tx) =>
+    tx.mensaje.update({
+      where: { id: previo.mensajeId },
+      data: r.error ? { estado: 'FALLIDO', error: r.error } : { estado: 'ENVIADO', idExterno: r.idExterno },
+    }),
+  );
+  return r.error ? { ok: false, error: r.error } : { ok: true };
 }
 
 /**
@@ -419,24 +528,27 @@ async function buscarContacto(tx: Tx, de: string): Promise<string | null> {
  * duplicados (los proveedores reintentan).
  */
 export async function recibirMensaje(empresaId: string, canalId: string, e: Entrante, intento = 0): Promise<void> {
+  let eventos: Evento[];
   try {
-    await comoEmpresa(empresaId, async (tx) => {
+    eventos = await comoEmpresa(empresaId, async (tx): Promise<Evento[]> => {
       const canal = await tx.canal.findUnique({
         where: { id: canalId },
         select: { id: true, tipo: true, nombre: true, responsableId: true },
       });
-      if (!canal) return;
+      if (!canal) return [];
       const repetido = await tx.mensaje.findUnique({
         where: { empresaId_idExterno: { empresaId, idExterno: e.idExterno } },
         select: { id: true },
       });
-      if (repetido) return;
+      if (repetido) return [];
+      const salen: Evento[] = [];
 
       const sistema = { empresaId, membresiaId: null };
       let conv = await tx.conversacion.findUnique({
         where: { canalId_direccion: { canalId, direccion: e.de } },
-        select: { id: true, ultimoEntranteEn: true },
+        select: { id: true, ultimoEntranteEn: true, contactoId: true },
       });
+      const primero = !conv;
       if (!conv) {
         let contactoId = await buscarContacto(tx, e.de);
         if (!contactoId) {
@@ -451,13 +563,14 @@ export async function recibirMensaje(empresaId: string, canalId: string, e: Entr
             select: { id: true },
           });
           contactoId = nuevo.id;
+          salen.push({ tipo: 'CONTACTO_CREADO', contactoId, origen: ORIGEN[tipoDe(canal.tipo)] });
           await registrarEvento(sistema, tx, { contactoId, titulo: 'Contacto creado', detalle: `Escribió por ${canal.nombre}` });
         } else {
           await registrarEvento(sistema, tx, { contactoId, titulo: `Escribió por ${canal.nombre}` });
         }
         conv = await tx.conversacion.create({
           data: { empresaId, canalId, contactoId, direccion: e.de },
-          select: { id: true, ultimoEntranteEn: true },
+          select: { id: true, ultimoEntranteEn: true, contactoId: true },
         });
       }
 
@@ -482,6 +595,8 @@ export async function recibirMensaje(empresaId: string, canalId: string, e: Entr
           ...(masReciente ? { ultimoEntranteEn: e.fecha, ultimoMensajeEn: e.fecha } : {}),
         },
       });
+      salen.push({ tipo: 'MENSAJE_RECIBIDO', contactoId: conv.contactoId, canalId, texto: e.texto, primero });
+      return salen;
     });
   } catch (error) {
     // Dos avisos del mismo cliente a la vez: el segundo choca al crear la
@@ -491,6 +606,8 @@ export async function recibirMensaje(empresaId: string, canalId: string, e: Entr
     }
     throw error;
   }
+  // Ya guardado: ahora pueden correr las automatizaciones.
+  await emitir(empresaId, eventos);
 }
 
 const ORDEN_ESTADO: Record<string, number> = { PENDIENTE: 0, ENVIADO: 1, ENTREGADO: 2, LEIDO: 3, FALLIDO: 4 };

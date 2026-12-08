@@ -23,6 +23,7 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
     { href: '/tareas', texto: 'Tareas', cuenta: tareas.pendientes, alerta: tareas.vencidas > 0 },
     { href: '/productos', texto: 'Productos' },
   ];
+  if (puede(ctx, 'CONFIGURAR')) enlaces.push({ href: '/automatizaciones', texto: 'Automatizaciones' });
   if (puede(ctx, 'CONFIGURAR') || puede(ctx, 'USUARIOS')) {
     enlaces.push({ href: '/configuracion', texto: 'Configuración' });
   }

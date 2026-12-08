@@ -1,0 +1,23 @@
+// Ejecuta los pasos de automatizaciones que ya tocan. Para servidores sin
+// proceso permanente: un cron lo llama cada minuto con
+//   Authorization: Bearer <CRON_SECRET>
+
+import { timingSafeEqual } from 'node:crypto';
+import { procesarPendientes } from '@/lib/datos/automatizaciones.ts';
+
+export const dynamic = 'force-dynamic';
+
+function autorizado(cabecera: string | null): boolean {
+  const secreto = process.env.CRON_SECRET;
+  if (!secreto || secreto.length < 16 || !cabecera) return false;
+  const a = Buffer.from(cabecera);
+  const b = Buffer.from(`Bearer ${secreto}`);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export async function POST(pedido: Request) {
+  if (!autorizado(pedido.headers.get('authorization'))) return new Response('No encontrado', { status: 404 });
+  return Response.json({ ejecutadas: await procesarPendientes() });
+}
+
+export const GET = POST;

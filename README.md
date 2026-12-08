@@ -58,6 +58,8 @@ Una empresa nueva arranca desde una **plantilla por industria**
     src/app/           pantallas
     src/canales/       WhatsApp Cloud API, correo (SMTP/IMAP) y cifrado de credenciales
     src/app/api/canales/  webhook de WhatsApp y lectura programada del correo
+    src/automatizaciones/ reglas (disparadores, pasos, validación) y recetas listas
+    src/lib/datos/automatizaciones.ts  motor: emitir eventos y correr los pasos
     src/modulos/seguros/  motor de comisiones y lectura de PDF (por conectar)
     prisma/            esquema, migraciones (incluida la de RLS) y semilla
     tests/             pruebas sin base; tests/db/ pruebas contra Postgres
@@ -84,7 +86,9 @@ npm run dev              # http://localhost:3000
     SESSION_SECRET="<cadena aleatoria de 32+ caracteres>"
     CIFRADO_SECRET="<32 bytes en base64>"   # cifra tokens y claves de los canales
     # Opcionales:
-    CRON_SECRET="<16+ caracteres>"          # habilita /api/canales/correo para el cron
+    CRON_SECRET="<16+ caracteres>"          # habilita /api/canales/correo y /api/automatizaciones
+    AUTOMATIZACIONES_PROCESO=apagado        # no correr las esperas dentro del servidor
+    AUTOMATIZACIONES_CADA_MS=30000          # cada cuánto revisa las esperas vencidas
     URL_PUBLICA="https://crm.ejemplo.com"   # para mostrar la URL del webhook de WhatsApp
 
 Para generar `CIFRADO_SECRET`:
@@ -128,7 +132,13 @@ npm run test:db   # aislamiento entre empresas (necesita db:servidor)
    Meta), correo (SMTP/IMAP de cualquier proveedor) y un canal de prueba. Quien
    escribe y no está en el CRM se crea como contacto a cargo del responsable
    del canal; cada quien ve solo las conversaciones de sus contactos.
-4. Automatizaciones configurables
+4. **Automatizaciones** ✓: *cuando pasa algo, haz esto*. Disparadores: se crea
+   un contacto, llega un mensaje (por canal, con palabras clave o solo el
+   primero) y una oportunidad entra en una etapa. Pasos: enviar mensaje,
+   esperar, seguir solo si (no respondió, etiquetas, sin responsable), crear
+   tarea, asignar o repartir responsable, etiquetas, crear o mover
+   oportunidad y nota en el historial. Recetas listas para empezar y registro
+   de cada contacto que la recorre.
 5. Agenda, formularios y páginas de captura
 6. Módulos por industria (seguros: comisiones, cartera y PDF)
 7. Venta del software: alta de clientes, planes y cobro
@@ -151,3 +161,20 @@ En *Configuración → Canales*:
 - **Prueba**: no envía nada; permite simular mensajes entrantes.
 
 Las credenciales se guardan cifradas (AES-256-GCM) y nunca llegan al navegador.
+
+## Automatizaciones
+
+En *Automatizaciones* (quien puede configurar). Se guardan pausadas; al
+activarlas corren con cada evento nuevo, no con lo que ya pasó.
+
+- Cada contacto que entra queda como una **ejecución** con una copia de los
+  pasos: editar la automatización no altera a quien ya va a mitad de camino.
+- Los pasos corren al instante; los que vienen después de una **espera** los
+  retoma el propio servidor cada 30 s. En la nube (servidores que se apagan)
+  hay que llamar `POST /api/automatizaciones` con
+  `Authorization: Bearer <CRON_SECRET>` cada minuto y poner
+  `AUTOMATIZACIONES_PROCESO=apagado`.
+- Una automatización puede disparar otra (p. ej. mover una oportunidad), hasta
+  3 niveles, para que no se llamen en círculo.
+- Si un paso falla (un canal desactivado, una etapa borrada) la ejecución
+  queda *Falló* con el motivo; desde la página se puede sacar a un contacto.

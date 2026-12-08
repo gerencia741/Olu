@@ -123,6 +123,27 @@ test('canales, conversaciones y mensajes tampoco cruzan de empresa', async () =>
   await assert.rejects(comoEmpresa('', async () => null));
 });
 
+test('automatizaciones y sus ejecuciones tampoco cruzan de empresa', async () => {
+  const ej = await comoEmpresa(B.empresaId, async (tx) => {
+    const a = await tx.automatizacion.create({
+      data: { empresaId: B.empresaId, nombre: `auto de B ${sufijo}`, disparador: 'CONTACTO_CREADO', filtro: {}, pasos: [] },
+    });
+    return tx.ejecucionAutomatizacion.create({
+      data: { empresaId: B.empresaId, automatizacionId: a.id, contactoId: B.contactoId, pasos: [] },
+    });
+  });
+  const desdeA = await conEmpresa(A, async (tx) => ({
+    automatizaciones: await tx.automatizacion.count({ where: { id: ej.automatizacionId } }),
+    ejecuciones: await tx.ejecucionAutomatizacion.count({ where: { id: ej.id } }),
+  }));
+  assert.deepEqual(desdeA, { automatizaciones: 0, ejecuciones: 0 });
+  // Desde A no se puede tocar la ejecución de B (ni detenerla ni reanudarla).
+  const cambiadas = await conEmpresa(A, (tx) =>
+    tx.ejecucionAutomatizacion.updateMany({ where: { id: ej.id }, data: { estado: 'DETENIDA' } }),
+  );
+  assert.equal(cambiadas.count, 0);
+});
+
 test('la aplicacion nunca puede leer las claves de los usuarios', async () => {
   await assert.rejects(
     conEmpresa(A, (tx) => tx.usuario.findUnique({ where: { id: A.usuarioId }, select: { passwordHash: true } })),

@@ -5,6 +5,8 @@ import { auditar, definicionesVisibles, entradaCampos, numero, responsablesAsign
 import { fusionar, leerValores, recortar } from '@/nucleo/campos.ts';
 import type { ResultadoGuardar } from './contactos.ts';
 import { historial, registrarEvento } from './actividades.ts';
+import { emitir } from './automatizaciones.ts';
+import type { Evento } from '@/automatizaciones/reglas.ts';
 
 export interface Tarjeta {
   id: string;
@@ -133,7 +135,8 @@ export async function guardarOportunidad(ctx: Contexto, id: string | null, datos
   const titulo = texto(datos, 'titulo');
   if (!titulo) return { error: 'Escribe un título' };
 
-  return enEmpresa(ctx, async (tx) => {
+  const eventos: Evento[] = [];
+  const r = await enEmpresa(ctx, async (tx): Promise<ResultadoGuardar> => {
     const contacto = await tx.contacto.findUnique({ where: { id: texto(datos, 'contactoId') } });
     if (!contacto || !(await alcanzaA(ctx, tx, contacto.propietarioId))) return { error: 'Elige un contacto' };
 
@@ -192,6 +195,7 @@ export async function guardarOportunidad(ctx: Contexto, id: string | null, datos
         titulo: `Oportunidad creada en "${etapa.nombre}"`,
         detalle: o.titulo,
       });
+      eventos.push({ tipo: 'OPORTUNIDAD_EN_ETAPA', contactoId: contacto.id, oportunidadId: o.id, etapaId: etapa.id });
       return { id: o.id };
     }
 
@@ -207,14 +211,19 @@ export async function guardarOportunidad(ctx: Contexto, id: string | null, datos
         lineas: { create: lineas },
       },
     });
-    if (actual.etapaId !== etapa.id) await eventoCambioEtapa(ctx, tx, actual, etapa, base.motivoPerdida);
+    if (actual.etapaId !== etapa.id) {
+      await eventoCambioEtapa(ctx, tx, actual, etapa, base.motivoPerdida);
+      eventos.push({ tipo: 'OPORTUNIDAD_EN_ETAPA', contactoId: contacto.id, oportunidadId: id, etapaId: etapa.id });
+    }
     return { id };
   });
+  await emitir(ctx.empresaId, eventos);
+  return r;
 }
 
 /** Deja en el historial el paso de una etapa a otra, y si se gano o perdio. */
 async function eventoCambioEtapa(
-  ctx: Contexto,
+  ctx: { empresaId: string; membresiaId: string | null },
   tx: Tx,
   o: { id: string; contactoId: string; etapaId: string; titulo: string },
   nueva: { nombre: string; tipo: string },
@@ -243,7 +252,8 @@ function cerradaEn(antes: string, ahora: string, fecha: Date | null): Date | nul
 
 /** Arrastrar una tarjeta a otra columna del tablero. */
 export async function moverOportunidad(ctx: Contexto, id: string, etapaId: string): Promise<boolean> {
-  return enEmpresa(ctx, async (tx) => {
+  const eventos: Evento[] = [];
+  const ok = await enEmpresa(ctx, async (tx) => {
     const o = await tx.oportunidad.findUnique({ where: { id } });
     const etapa = await tx.etapa.findUnique({ where: { id: etapaId } });
     if (!o || !etapa || etapa.embudoId !== o.embudoId) return false;
@@ -252,9 +262,14 @@ export async function moverOportunidad(ctx: Contexto, id: string, etapaId: strin
       where: { id },
       data: { etapaId, estado: etapa.tipo, cerradaEn: cerradaEn(o.estado, etapa.tipo, o.cerradaEn) },
     });
-    if (o.etapaId !== etapaId) await eventoCambioEtapa(ctx, tx, o, etapa);
+    if (o.etapaId !== etapaId) {
+      await eventoCambioEtapa(ctx, tx, o, etapa);
+      eventos.push({ tipo: 'OPORTUNIDAD_EN_ETAPA', contactoId: o.contactoId, oportunidadId: id, etapaId });
+    }
     return true;
   });
+  await emitir(ctx.empresaId, eventos);
+  return ok;
 }
 
 export async function eliminarOportunidad(ctx: Contexto, id: string): Promise<boolean> {
@@ -320,4 +335,28 @@ export async function resumen(ctx: Contexto) {
       }),
     };
   });
+}
+
+/**
+ * Mueve una oportunidad desde una automatización (sin persona detrás).
+ * Devuelve el evento a emitir si cambió de etapa, o un error en palabras.
+ */
+export async function moverPorAutomatizacion(
+  tx: Tx,
+  empresaId: string,
+  oportunidadId: string,
+  etapaId: string,
+): Promise<{ error: string } | { evento: Evento | null }> {
+  const o = await tx.oportunidad.findUnique({ where: { id: oportunidadId } });
+  const etapa = await tx.etapa.findUnique({ where: { id: etapaId } });
+  if (!o) return { error: 'La oportunidad ya no existe.' };
+  if (!etapa) return { error: 'La etapa ya no existe.' };
+  if (etapa.embudoId !== o.embudoId) return { error: 'La etapa es de otro embudo.' };
+  if (o.etapaId === etapaId) return { evento: null };
+  await tx.oportunidad.update({
+    where: { id: oportunidadId },
+    data: { etapaId, estado: etapa.tipo, cerradaEn: cerradaEn(o.estado, etapa.tipo, o.cerradaEn) },
+  });
+  await eventoCambioEtapa({ empresaId, membresiaId: null }, tx, o, etapa);
+  return { evento: { tipo: 'OPORTUNIDAD_EN_ETAPA', contactoId: o.contactoId, oportunidadId, etapaId } };
 }

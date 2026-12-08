@@ -224,3 +224,35 @@ a.enlace-tarjeta:hover { border-color: var(--primario); }
   .lista-conversaciones { max-height: 300px; }
   .hilo { min-height: 520px; }
 }
+
+/* Automatizaciones */
+.editor-automatizacion { max-width: 720px; }
+.bloque-automatizacion { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 16px; display: grid; gap: 12px; }
+.bloque-automatizacion h3 { margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--texto-suave); }
+.casilla-texto { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.casilla-texto input { width: auto; }
+.pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: paso; }
+.paso { border: 1px solid var(--borde); border-left: 4px solid var(--olu-morado); border-radius: 10px; padding: 12px 14px; display: grid; gap: 10px; background: var(--fondo); }
+.paso.ESPERAR { border-left-color: #b5bcc6; }
+.paso.CONDICION { border-left-color: #d6457f; }
+.paso.ENVIAR_MENSAJE { border-left-color: #13804a; }
+.paso header { display: flex; align-items: center; gap: 10px; }
+.numero-paso { width: 24px; height: 24px; border-radius: 50%; background: var(--olu-morado); color: var(--olu-crema); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.acciones-paso { margin-left: auto; display: flex; gap: 10px; }
+.acciones-paso button:disabled { opacity: 0.3; cursor: default; }
+.agregar-paso { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.personas { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.personas legend { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.interruptor { padding: 4px 12px; font-size: 12px; border-radius: 999px; background: #eceaf0; color: var(--texto-suave); border-color: transparent; }
+.interruptor.encendido { background: #dcf5e6; color: #13804a; }
+.texto-alerta { color: var(--alerta); font-weight: 650; }
+.ejecuciones { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ejecucion { background: var(--superficie); border: 1px solid var(--borde); border-radius: 10px; padding: 10px 12px; }
+.ejecucion summary { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ejecucion .registro { margin: 10px 0 4px; padding-left: 0; list-style: none; font-size: 13px; display: grid; gap: 4px; }
+.ejecucion .registro .error { color: var(--alerta); }
+.ejecucion .registro .detenida { color: #8a5a00; }
+.etiqueta.estado-TERMINADA { background: #e3f5ec; color: var(--exito); }
+.etiqueta.estado-FALLIDA { background: #fdeae3; color: var(--alerta); }
+.etiqueta.estado-ESPERANDO, .etiqueta.estado-EN_CURSO { background: var(--primario-suave); color: var(--primario); }
+.etiqueta.estado-DETENIDA { background: #fff4d6; color: #8a5a00; }
