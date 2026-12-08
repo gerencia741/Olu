@@ -5,6 +5,8 @@ import { cargarOportunidad } from '@/lib/datos/oportunidades.ts';
 import { ETIQUETA_ESTADO } from '@/lib/formato.ts';
 import { FormularioOportunidad } from '../FormularioOportunidad.tsx';
 import { eliminar } from '../acciones.ts';
+import { Historial } from '../../actividades/Historial.tsx';
+import { NuevaActividad } from '../../actividades/NuevaActividad.tsx';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +15,7 @@ export default async function FichaOportunidad({ params }: { params: Promise<{ i
   const ctx = await exigirContexto();
   const d = await cargarOportunidad(ctx, id);
   if (!d) notFound();
-  const { oportunidad: o, ...opciones } = d;
+  const { oportunidad: o, actividades, ...opciones } = d;
 
   return (
     <>
@@ -28,13 +30,23 @@ export default async function FichaOportunidad({ params }: { params: Promise<{ i
         </div>
       </div>
 
-      <FormularioOportunidad id={o.id} moneda={ctx.empresa.moneda} miMembresia={ctx.membresiaId} {...opciones} inicial={o} />
+      <div className="dos-columnas">
+        <section>
+          <h2 style={{ marginTop: 0 }}>Datos</h2>
+          <FormularioOportunidad id={o.id} moneda={ctx.empresa.moneda} miMembresia={ctx.membresiaId} {...opciones} inicial={o} />
+          {puede(ctx, 'ELIMINAR') && (
+            <form action={eliminar.bind(null, o.id)} style={{ marginTop: 28 }}>
+              <button type="submit" className="peligro">Eliminar oportunidad</button>
+            </form>
+          )}
+        </section>
 
-      {puede(ctx, 'ELIMINAR') && (
-        <form action={eliminar.bind(null, o.id)} style={{ marginTop: 28 }}>
-          <button type="submit" className="peligro">Eliminar oportunidad</button>
-        </form>
-      )}
+        <section>
+          <h2 style={{ marginTop: 0 }}>Actividad</h2>
+          <NuevaActividad contactoId={o.contactoId} oportunidadId={o.id} responsables={opciones.responsables} miMembresia={ctx.membresiaId} />
+          <Historial actividades={actividades} zona={ctx.empresa.zonaHoraria} mostrarOportunidad={false} />
+        </section>
+      </div>
     </>
   );
 }

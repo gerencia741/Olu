@@ -160,9 +160,12 @@ async function demo(tx: Tx, empresaId: string, contactos: Demo[]) {
         campos: (c.campos ?? {}) as object,
       },
     });
+    await tx.actividad.create({
+      data: { empresaId, tipo: 'SISTEMA', titulo: 'Contacto creado', contactoId: contacto.id, autorId: c.propietario },
+    });
     const o = c.oportunidad;
     if (!o) continue;
-    await tx.oportunidad.create({
+    const op = await tx.oportunidad.create({
       data: {
         empresaId,
         titulo: o.titulo,
@@ -179,8 +182,26 @@ async function demo(tx: Tx, empresaId: string, contactos: Demo[]) {
           : undefined,
       },
     });
+    // Una tarea por oportunidad abierta, la primera ya vencida, para ver la agenda con datos.
+    if (o.etapa.tipo === 'ABIERTA') {
+      const dias = tareasCreadas++ === 0 ? -1 : tareasCreadas;
+      await tx.actividad.create({
+        data: {
+          empresaId,
+          tipo: 'TAREA',
+          titulo: `Dar seguimiento a ${c.nombres}`,
+          contactoId: contacto.id,
+          oportunidadId: op.id,
+          autorId: c.propietario,
+          asignadoId: c.propietario,
+          fecha: new Date(Date.now() + dias * 86_400_000),
+        },
+      });
+    }
   }
 }
+
+let tareasCreadas = 0;
 
 main()
   .catch((e) => {

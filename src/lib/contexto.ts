@@ -12,7 +12,7 @@ export interface Contexto {
   empresaId: string;
   membresiaId: string;
   nombre: string;
-  empresa: { nombre: string; moneda: string; industria: string };
+  empresa: { nombre: string; moneda: string; industria: string; zonaHoraria: string };
   rol: { nombre: string; alcance: Alcance; permisos: Permiso[] };
 }
 
@@ -27,7 +27,7 @@ export const exigirContexto = cache(async (): Promise<Contexto> => {
       select: {
         id: true,
         usuario: { select: { nombre: true, activo: true } },
-        empresa: { select: { nombre: true, moneda: true, industria: true } },
+        empresa: { select: { nombre: true, moneda: true, industria: true, zonaHoraria: true } },
         rol: { select: { nombre: true, alcance: true, permisos: true } },
       },
     }),

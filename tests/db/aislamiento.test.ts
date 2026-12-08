@@ -77,6 +77,20 @@ test('no se puede crear un registro a nombre de otra empresa', async () => {
   );
 });
 
+test('las actividades tampoco cruzan de empresa', async () => {
+  await conEmpresa(B, (tx) =>
+    tx.actividad.create({ data: { empresaId: B.empresaId, tipo: 'NOTA', titulo: 'secreto de B', contactoId: B.contactoId } }),
+  );
+  const desdeA = await conEmpresa(A, (tx) => tx.actividad.findMany({ where: { titulo: 'secreto de B' } }));
+  assert.equal(desdeA.length, 0);
+  // Ni colgarle a un contacto de B una actividad a nombre de A.
+  await assert.rejects(
+    conEmpresa(A, (tx) =>
+      tx.actividad.create({ data: { empresaId: B.empresaId, tipo: 'NOTA', titulo: 'intruso', contactoId: B.contactoId } }),
+    ),
+  );
+});
+
 test('la aplicacion nunca puede leer las claves de los usuarios', async () => {
   await assert.rejects(
     conEmpresa(A, (tx) => tx.usuario.findUnique({ where: { id: A.usuarioId }, select: { passwordHash: true } })),

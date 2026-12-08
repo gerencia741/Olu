@@ -59,7 +59,10 @@ Una empresa nueva arranca desde una **plantilla por industria**
 ## Poner en marcha (desarrollo)
 
 No hace falta instalar Postgres: `npm run db:servidor` levanta uno embebido en
-`.pgdata/`, puerto 5433. Déjalo corriendo en una terminal aparte.
+`.pgdata/`, puerto 5433. Déjalo corriendo en una terminal aparte. La base
+`crm` se crea en UTF8: en Windows Postgres usaría WIN1252 y rechazaría
+caracteres como → o emojis. Si el script avisa que la base no está en UTF8,
+bórrala y vuelve a migrar y sembrar.
 
 ```bash
 npm install
@@ -85,7 +88,7 @@ Usuarios de la semilla (clave `Cambiar123*`):
 | vendedor1@ / vendedor2@autosdelvalle.test | Autos del Valle (demo) | Vendedor |
 
 ```bash
-npm test          # campos personalizados y motor de seguros
+npm test          # campos personalizados, fechas y motor de seguros
 npm run test:db   # aislamiento entre empresas (necesita db:servidor)
 ```
 
@@ -95,14 +98,18 @@ npm run test:db   # aislamiento entre empresas (necesita db:servidor)
    conecta la aplicación debe poder cambiar al rol de la app:
    `GRANT crm_app TO <usuario_de_la_app>;`
 2. **`SESSION_SECRET`** real, fuera del repositorio.
-3. **Respaldos** automáticos de la base.
+3. **Respaldos** automáticos de la base, creada en **UTF8**.
 4. **Alta de empresas desde la web** (hoy se crean con la semilla o con
    `crearEmpresa()` en `src/lib/alta.ts`) y cobro de suscripciones: fase 7.
 
 ## Fases
 
-1. **Núcleo multiempresa** ← esta versión
-2. Actividades: tareas, notas e historial por contacto
+1. **Núcleo multiempresa** ✓
+2. **Actividades** ✓: notas, tareas, llamadas y reuniones en la ficha del
+   contacto y de la oportunidad; historial automático (alta, cambio de
+   responsable, cambio de etapa, ganada/perdida); bandeja de *Tareas* con
+   vencidas, de hoy y próximas, propias o del equipo. Fechas y vencimientos en
+   la zona horaria de cada empresa (`src/nucleo/fechas.ts`).
 3. Conversaciones: WhatsApp Business y correo en una bandeja
 4. Automatizaciones configurables
 5. Agenda, formularios y páginas de captura

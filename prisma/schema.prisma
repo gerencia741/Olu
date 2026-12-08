@@ -28,19 +28,22 @@ model Empresa {
   /// Plantilla con la que arranco: SEGUROS, AUTOS, GENERICA...
   industria String
   moneda    String   @default("USD")
+  /// Zona IANA para fechas y vencimientos (America/Guayaquil, Europe/Madrid...).
+  zonaHoraria String @default("America/Guayaquil")
   creadoEn  DateTime @default(now())
 
-  membresias  Membresia[]
-  roles       Rol[]
-  campos      DefinicionCampo[]
-  companias   Compania[]
-  contactos   Contacto[]
-  productos   Producto[]
-  embudos     Embudo[]
-  etapas      Etapa[]
+  membresias    Membresia[]
+  roles         Rol[]
+  campos        DefinicionCampo[]
+  companias     Compania[]
+  contactos     Contacto[]
+  productos     Producto[]
+  embudos       Embudo[]
+  etapas        Etapa[]
   oportunidades Oportunidad[]
-  lineas      OportunidadProducto[]
-  auditoria   Auditoria[]
+  lineas        OportunidadProducto[]
+  actividades   Actividad[]
+  auditoria     Auditoria[]
 }
 
 /// Persona que inicia sesion. Es global: una misma persona puede pertenecer a
@@ -74,9 +77,11 @@ model Membresia {
   activo   Boolean  @default(true)
   creadoEn DateTime @default(now())
 
-  contactos     Contacto[]
-  oportunidades Oportunidad[]
-  auditoria     Auditoria[]
+  contactos          Contacto[]
+  oportunidades      Oportunidad[]
+  auditoria          Auditoria[]
+  tareasAsignadas    Actividad[]   @relation("Asignado")
+  actividadesCreadas Actividad[]   @relation("Autor")
 
   @@unique([empresaId, usuarioId])
   @@index([usuarioId])
@@ -84,9 +89,9 @@ model Membresia {
 
 /// Roles definidos por cada empresa.
 model Rol {
-  id        String  @id @default(cuid())
+  id        String   @id @default(cuid())
   empresaId String
-  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  empresa   Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   nombre    String
   /// TODO | EQUIPO | PROPIO: que contactos y oportunidades ve.
   alcance   String
@@ -161,6 +166,7 @@ model Contacto {
   actualizadoEn DateTime @updatedAt
 
   oportunidades Oportunidad[]
+  actividades   Actividad[]
 
   @@index([empresaId, propietarioId])
   @@index([empresaId, email])
@@ -168,18 +174,18 @@ model Contacto {
 
 /// Catalogo: lo que vende cada empresa (un auto, una poliza, un servicio...).
 model Producto {
-  id        String   @id @default(cuid())
-  empresaId String
-  empresa   Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  nombre    String
-  sku       String?
-  categoria String?
-  precio    Decimal  @default(0) @db.Decimal(14, 2)
+  id          String   @id @default(cuid())
+  empresaId   String
+  empresa     Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  nombre      String
+  sku         String?
+  categoria   String?
+  precio      Decimal  @default(0) @db.Decimal(14, 2)
   /// null = no se controla inventario (servicios, polizas).
   existencias Int?
-  activo    Boolean  @default(true)
-  campos    Json     @default("{}")
-  creadoEn  DateTime @default(now())
+  activo      Boolean  @default(true)
+  campos      Json     @default("{}")
+  creadoEn    DateTime @default(now())
 
   lineas OportunidadProducto[]
 
@@ -232,18 +238,19 @@ model Oportunidad {
   propietarioId String?
   propietario   Membresia? @relation(fields: [propietarioId], references: [id], onDelete: SetNull)
 
-  valor        Decimal   @default(0) @db.Decimal(14, 2)
+  valor          Decimal   @default(0) @db.Decimal(14, 2)
   /// ABIERTA | GANADA | PERDIDA (copia del tipo de la etapa, para filtrar rapido).
-  estado       String    @default("ABIERTA")
+  estado         String    @default("ABIERTA")
   cierreEstimado DateTime?
-  cerradaEn    DateTime?
-  motivoPerdida String?
-  campos       Json      @default("{}")
+  cerradaEn      DateTime?
+  motivoPerdida  String?
+  campos         Json      @default("{}")
 
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 
-  lineas OportunidadProducto[]
+  lineas      OportunidadProducto[]
+  actividades Actividad[]
 
   @@index([empresaId, embudoId, etapaId])
   @@index([empresaId, propietarioId])
@@ -262,6 +269,41 @@ model OportunidadProducto {
   precioUnitario Decimal     @db.Decimal(14, 2)
 
   @@index([oportunidadId])
+}
+
+/// Historial y agenda: notas, tareas, llamadas, reuniones y eventos que el
+/// sistema registra solo (contacto creado, cambio de etapa, cierre...).
+/// Siempre cuelga de un contacto; si es sobre una oportunidad, tambien de ella.
+model Actividad {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  /// NOTA | TAREA | LLAMADA | REUNION | SISTEMA
+  tipo    String
+  titulo  String
+  detalle String?
+
+  contactoId    String
+  contacto      Contacto     @relation(fields: [contactoId], references: [id], onDelete: Cascade)
+  oportunidadId String?
+  oportunidad   Oportunidad? @relation(fields: [oportunidadId], references: [id], onDelete: Cascade)
+
+  /// Quien la escribio. null = la registro el sistema.
+  autorId    String?
+  autor      Membresia? @relation("Autor", fields: [autorId], references: [id], onDelete: SetNull)
+  /// Para tareas: quien la tiene que hacer.
+  asignadoId String?
+  asignado   Membresia? @relation("Asignado", fields: [asignadoId], references: [id], onDelete: SetNull)
+
+  /// Tareas: fecha limite. Llamadas y reuniones: cuando ocurrieron o van a ocurrir.
+  fecha        DateTime?
+  completadaEn DateTime?
+  creadoEn     DateTime  @default(now())
+
+  @@index([empresaId, contactoId, creadoEn])
+  @@index([empresaId, oportunidadId])
+  @@index([empresaId, asignadoId, completadaEn])
 }
 
 /// Rastro de cambios sensibles dentro de cada empresa.

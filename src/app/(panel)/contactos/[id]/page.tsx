@@ -5,6 +5,8 @@ import { cargarContacto } from '@/lib/datos/contactos.ts';
 import { dinero, ETIQUETA_ESTADO, fecha } from '@/lib/formato.ts';
 import { FormularioContacto } from '../FormularioContacto.tsx';
 import { eliminar } from '../acciones.ts';
+import { Historial } from '../../actividades/Historial.tsx';
+import { NuevaActividad } from '../../actividades/NuevaActividad.tsx';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +15,7 @@ export default async function FichaContacto({ params }: { params: Promise<{ id: 
   const ctx = await exigirContexto();
   const datos = await cargarContacto(ctx, id);
   if (!datos) notFound();
-  const { contacto: c, oportunidades, defs, responsables } = datos;
+  const { contacto: c, oportunidades, defs, responsables, actividades } = datos;
 
   return (
     <>
@@ -65,6 +67,15 @@ export default async function FichaContacto({ params }: { params: Promise<{ id: 
               </table>
             )}
           </div>
+
+          <h2>Actividad</h2>
+          <NuevaActividad
+            contactoId={c.id}
+            oportunidades={oportunidades.filter((o) => o.estado === 'ABIERTA').map((o) => ({ id: o.id, titulo: o.titulo }))}
+            responsables={responsables}
+            miMembresia={ctx.membresiaId}
+          />
+          <Historial actividades={actividades} zona={ctx.empresa.zonaHoraria} />
         </section>
       </div>
     </>

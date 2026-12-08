@@ -4,6 +4,7 @@ import { alcanzaA, enEmpresa, filtroResponsable, puede, type Contexto } from '..
 import { auditar, definicionesVisibles, entradaCampos, numero, responsablesAsignables, texto } from './comun.ts';
 import { fusionar, leerValores, recortar } from '@/nucleo/campos.ts';
 import type { ResultadoGuardar } from './contactos.ts';
+import { historial, registrarEvento } from './actividades.ts';
 
 export interface Tarjeta {
   id: string;
@@ -70,7 +71,7 @@ async function opcionesFormulario(ctx: Contexto, tx: Tx) {
     }),
     tx.contacto.findMany({
       where: await filtroResponsable(ctx, tx),
-      select: { id: true, nombres: true, apellidos: true },
+      select: { id: true, nombres: true, apellidos: true, propietarioId: true },
       orderBy: { nombres: 'asc' },
       take: 500,
     }),
@@ -78,7 +79,7 @@ async function opcionesFormulario(ctx: Contexto, tx: Tx) {
   ]);
   return {
     embudos,
-    contactos: contactos.map((c) => ({ id: c.id, nombre: `${c.nombres} ${c.apellidos}`.trim() })),
+    contactos: contactos.map((c) => ({ id: c.id, nombre: `${c.nombres} ${c.apellidos}`.trim(), propietarioId: c.propietarioId })),
     productos: productos.map((p) => ({ id: p.id, nombre: p.nombre, precio: numero(p.precio) })),
     defs: await definicionesVisibles(ctx, tx, 'OPORTUNIDAD'),
     responsables: await responsablesAsignables(ctx, tx),
@@ -103,6 +104,7 @@ export async function cargarOportunidad(ctx: Contexto, id: string) {
     const opciones = await opcionesFormulario(ctx, tx);
     return {
       ...opciones,
+      actividades: await historial(ctx, tx, { oportunidadId: id }),
       oportunidad: {
         id: o.id,
         titulo: o.titulo,
@@ -184,6 +186,12 @@ export async function guardarOportunidad(ctx: Contexto, id: string | null, datos
           lineas: { create: lineas },
         },
       });
+      await registrarEvento(ctx, tx, {
+        contactoId: contacto.id,
+        oportunidadId: o.id,
+        titulo: `Oportunidad creada en "${etapa.nombre}"`,
+        detalle: o.titulo,
+      });
       return { id: o.id };
     }
 
@@ -199,7 +207,32 @@ export async function guardarOportunidad(ctx: Contexto, id: string | null, datos
         lineas: { create: lineas },
       },
     });
+    if (actual.etapaId !== etapa.id) await eventoCambioEtapa(ctx, tx, actual, etapa, base.motivoPerdida);
     return { id };
+  });
+}
+
+/** Deja en el historial el paso de una etapa a otra, y si se gano o perdio. */
+async function eventoCambioEtapa(
+  ctx: Contexto,
+  tx: Tx,
+  o: { id: string; contactoId: string; etapaId: string; titulo: string },
+  nueva: { nombre: string; tipo: string },
+  motivoPerdida?: string | null,
+) {
+  const anterior = await tx.etapa.findUnique({ where: { id: o.etapaId }, select: { nombre: true } });
+  const titulo =
+    nueva.tipo === 'GANADA'
+      ? `Ganada: ${nueva.nombre}`
+      : nueva.tipo === 'PERDIDA'
+        ? `Perdida: ${nueva.nombre}`
+        : `${anterior?.nombre ?? '?'} → ${nueva.nombre}`;
+  await registrarEvento(ctx, tx, {
+    contactoId: o.contactoId,
+    oportunidadId: o.id,
+    titulo,
+    // La oportunidad ya queda enlazada; aquí solo lo que no se ve en otro lado.
+    detalle: motivoPerdida ? `Motivo: ${motivoPerdida}` : null,
   });
 }
 
@@ -219,6 +252,7 @@ export async function moverOportunidad(ctx: Contexto, id: string, etapaId: strin
       where: { id },
       data: { etapaId, estado: etapa.tipo, cerradaEn: cerradaEn(o.estado, etapa.tipo, o.cerradaEn) },
     });
+    if (o.etapaId !== etapaId) await eventoCambioEtapa(ctx, tx, o, etapa);
     return true;
   });
 }

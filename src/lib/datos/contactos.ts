@@ -2,6 +2,7 @@ import 'server-only';
 import { alcanzaA, enEmpresa, filtroResponsable, puede, type Contexto } from '../contexto.ts';
 import { auditar, definicionesVisibles, entradaCampos, numero, responsablesAsignables, texto } from './comun.ts';
 import { fusionar, leerValores, recortar, type Valores } from '@/nucleo/campos.ts';
+import { historial, registrarEvento } from './actividades.ts';
 
 export interface FilaContacto {
   id: string;
@@ -72,6 +73,7 @@ export async function cargarContacto(ctx: Contexto, id: string) {
     return {
       defs,
       responsables: await responsablesAsignables(ctx, tx),
+      actividades: await historial(ctx, tx, { contactoId: id }),
       contacto: {
         id: c.id,
         nombres: c.nombres,
@@ -132,6 +134,11 @@ export async function guardarContacto(ctx: Contexto, id: string | null, datos: F
 
     if (!id) {
       const c = await tx.contacto.create({ data: { ...base, empresaId: ctx.empresaId, campos: valores } });
+      await registrarEvento(ctx, tx, {
+        contactoId: c.id,
+        titulo: 'Contacto creado',
+        detalle: base.origen ? `Origen: ${base.origen}` : null,
+      });
       return { id: c.id };
     }
 
@@ -141,6 +148,10 @@ export async function guardarContacto(ctx: Contexto, id: string | null, datos: F
       where: { id },
       data: { ...base, campos: fusionar(actual.campos, valores, defsEditables) },
     });
+    if (actual.propietarioId !== propietarioId) {
+      const nuevo = asignables.find((r) => r.id === propietarioId)?.nombre ?? '—';
+      await registrarEvento(ctx, tx, { contactoId: id, titulo: `Responsable cambiado a ${nuevo}` });
+    }
     return { id };
   });
 }

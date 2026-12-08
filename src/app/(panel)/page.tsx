@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import { exigirContexto } from '@/lib/contexto.ts';
 import { resumen } from '@/lib/datos/oportunidades.ts';
+import { contarMisTareas } from '@/lib/datos/actividades.ts';
 import { dinero } from '@/lib/formato.ts';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Inicio() {
   const ctx = await exigirContexto();
-  const r = await resumen(ctx);
+  const [r, tareas] = await Promise.all([resumen(ctx), contarMisTareas(ctx)]);
   const m = ctx.empresa.moneda;
   const alcance =
     ctx.rol.alcance === 'TODO' ? 'de toda la empresa' : ctx.rol.alcance === 'EQUIPO' ? 'tuyos y de tu equipo' : 'tuyos';
@@ -29,6 +30,11 @@ export default async function Inicio() {
           <div className="valor">{r.abiertas.cantidad}</div>
           <div className="nota">{dinero(r.abiertas.valor, m)} en juego</div>
         </div>
+        <Link href="/tareas" className={`tarjeta enlace-tarjeta ${tareas.vencidas ? 'con-alerta' : ''}`}>
+          <div className="rotulo">Mis tareas</div>
+          <div className="valor">{tareas.pendientes}</div>
+          <div className="nota">{tareas.vencidas ? `${tareas.vencidas} vencida(s)` : 'Al día'}</div>
+        </Link>
         <div className="tarjeta destacada">
           <div className="rotulo">Pronóstico</div>
           <div className="valor">{dinero(r.pronostico, m)}</div>

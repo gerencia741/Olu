@@ -1,17 +1,19 @@
 import { exigirContexto, puede } from '@/lib/contexto.ts';
 import { empresasDelUsuario } from '@/lib/datos/configuracion.ts';
+import { contarMisTareas } from '@/lib/datos/actividades.ts';
 import { plantillaDe } from '@/nucleo/plantillas.ts';
 import { cambiarEmpresa, salir } from '../login/acciones.ts';
 import { Nav, type Enlace } from './nav.tsx';
 
 export default async function LayoutPanel({ children }: { children: React.ReactNode }) {
   const ctx = await exigirContexto();
-  const empresas = await empresasDelUsuario(ctx);
+  const [empresas, tareas] = await Promise.all([empresasDelUsuario(ctx), contarMisTareas(ctx)]);
 
   const enlaces: Enlace[] = [
     { href: '/', texto: 'Inicio' },
     { href: '/contactos', texto: 'Contactos' },
     { href: '/oportunidades', texto: 'Oportunidades' },
+    { href: '/tareas', texto: 'Tareas', cuenta: tareas.pendientes, alerta: tareas.vencidas > 0 },
     { href: '/productos', texto: 'Productos' },
   ];
   if (puede(ctx, 'CONFIGURAR') || puede(ctx, 'USUARIOS')) {

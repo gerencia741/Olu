@@ -69,3 +69,60 @@ form.en-linea .error, form.en-linea .aviso { padding: 4px 8px; font-size: 12px; 
 @media (max-width: 760px) {
   .dos-columnas, .grupo-campos, .pareja.tres { grid-template-columns: 1fr; }
 }
+
+/* ---------- Fase 2: actividades y tareas ---------- */
+
+.oculto { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.segmentos label { padding: 6px 12px; border-radius: 7px; font-size: 13px; cursor: pointer; }
+.segmentos label.activo { background: var(--superficie); box-shadow: var(--sombra); font-weight: 600; }
+.segmentos label:has(input:focus-visible) { outline: 2px solid var(--primario); }
+.actividad-nueva { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 14px; margin-bottom: 18px; max-width: none; }
+.actividad-nueva .segmentos { margin-bottom: 0; justify-self: start; }
+
+button.enlace { background: none; border: none; padding: 0; color: var(--texto-suave); font-weight: 500; font-size: 12px; text-decoration: underline; }
+button.enlace:hover { color: var(--alerta); filter: none; }
+
+.casilla { width: 20px; height: 20px; padding: 0; border-radius: 6px; border: 2px solid #b5bcc6; background: var(--superficie); color: #fff; font-size: 13px; line-height: 1; display: grid; place-items: center; flex-shrink: 0; }
+.casilla:hover { border-color: var(--exito); filter: none; }
+.casilla.marcada { background: var(--exito); border-color: var(--exito); }
+
+.historial { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.item-historial { display: grid; grid-template-columns: 14px 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--borde); }
+.item-historial:last-child { border-bottom: none; }
+.marca-tipo { width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; background: #b5bcc6; }
+.item-historial.NOTA .marca-tipo { background: #8a5a00; }
+.item-historial.TAREA .marca-tipo { background: var(--primario); }
+.item-historial.LLAMADA .marca-tipo, .item-historial.REUNION .marca-tipo { background: var(--exito); }
+.item-historial.SISTEMA .marca-tipo { background: transparent; border: 2px solid #b5bcc6; width: 6px; height: 6px; margin: 7px 2px 0; }
+.item-historial.SISTEMA .titulo-historial { font-weight: 500; color: var(--texto-suave); }
+.item-historial.hecha .titulo-historial { text-decoration: line-through; color: var(--texto-suave); }
+.item-historial.VENCIDA { background: linear-gradient(90deg, #fdeae3 0, transparent 70%); }
+.cabeza-historial { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cabeza-historial form { margin: 0; }
+.tipo-historial { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--texto-suave); font-weight: 600; }
+.titulo-historial { font-size: 14px; }
+.detalle-historial { margin: 4px 0 0; white-space: pre-wrap; font-size: 14px; }
+.meta-historial { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-size: 12px; color: var(--texto-suave); align-items: center; }
+.meta-historial .vencida { color: var(--alerta); font-weight: 600; }
+.borrar-historial { margin: 0 0 0 auto; }
+
+.lista-tareas { list-style: none; margin: 0; padding: 0; }
+.lista-tareas li { display: grid; grid-template-columns: 20px 1fr auto; gap: 12px; align-items: start; padding: 11px 14px; border-bottom: 1px solid var(--borde); }
+.lista-tareas li:last-child { border-bottom: none; }
+.lista-tareas li form { margin: 0; padding-top: 1px; }
+.lista-tareas li.hecha strong { text-decoration: line-through; color: var(--texto-suave); }
+.vence-tarea { text-align: right; white-space: nowrap; padding-top: 2px; }
+.titulo-vencidas { color: var(--alerta); }
+
+.cuenta-nav { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 999px; background: #e3e6ea; color: var(--texto-suave); font-size: 12px; font-weight: 600; text-align: center; }
+.cuenta-nav.alerta { background: var(--alerta); color: #fff; }
+.barra nav a { display: flex; align-items: center; gap: 8px; }
+
+a.enlace-tarjeta { text-decoration: none; color: inherit; }
+a.enlace-tarjeta:hover { border-color: var(--primario); }
+.tarjeta.con-alerta .nota { color: var(--alerta); font-weight: 600; }
+
+@media (max-width: 760px) {
+  .lista-tareas li { grid-template-columns: 20px 1fr; }
+  .vence-tarea { grid-column: 2; text-align: left; }
+}

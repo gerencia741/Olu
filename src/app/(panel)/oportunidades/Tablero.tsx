@@ -25,7 +25,7 @@ export function Tablero({ columnas, moneda }: { columnas: Columna[]; moneda: str
     if (!origen || origen.id === destino) return;
     startTransition(async () => {
       moverLocal({ id, destino });
-      const ok = await mover(id, destino);
+      const ok = await mover(id, destino).catch(() => false);
       setError(ok ? null : 'No se pudo mover la oportunidad.');
     });
   }
