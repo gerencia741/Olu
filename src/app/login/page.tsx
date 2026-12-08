@@ -1,6 +1,7 @@
 'use client';
 import { useActionState } from 'react';
 import { ingresar, type EstadoLogin } from './acciones.ts';
+import { Logotipo } from '@/componentes/Logo.tsx';
 
 const INICIAL: EstadoLogin = {};
 
@@ -10,10 +11,10 @@ export default function PaginaLogin() {
   return (
     <main className="acceso">
       <div className="caja">
-        <div className="marca" style={{ padding: 0, marginBottom: 24 }}>
-          CRM
-          <small>Contactos, oportunidades y ventas</small>
+        <div className="logo-acceso">
+          <Logotipo alto={52} tono="oscuro" />
         </div>
+        <p className="lema">Contactos, oportunidades y ventas</p>
 
         <form action={accion} className="formulario">
           {estado.error && <p className="error">{estado.error}</p>}

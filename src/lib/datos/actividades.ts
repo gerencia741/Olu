@@ -37,7 +37,7 @@ export interface VistaActividad {
  * cierre...). Lo llaman las funciones que guardan, dentro de su transaccion.
  */
 export async function registrarEvento(
-  ctx: Contexto,
+  ctx: { empresaId: string; membresiaId: string | null },
   tx: Tx,
   d: { contactoId: string; oportunidadId?: string | null; titulo: string; detalle?: string | null },
 ) {

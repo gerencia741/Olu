@@ -3,8 +3,8 @@ import './globals.css';
 import './crm.css';
 
 export const metadata: Metadata = {
-  title: 'CRM',
-  description: 'CRM configurable para cualquier industria',
+  title: 'olú',
+  description: 'olú: CRM configurable para cualquier industria',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

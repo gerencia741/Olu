@@ -6,7 +6,7 @@
 
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { conEmpresa, comoSistema, desconectar } from '../../src/lib/db.ts';
+import { conEmpresa, comoEmpresa, comoSistema, desconectar } from '../../src/lib/db.ts';
 import { crearEmpresa } from '../../src/lib/alta.ts';
 import { GENERICA } from '../../src/nucleo/plantillas.ts';
 
@@ -89,6 +89,38 @@ test('las actividades tampoco cruzan de empresa', async () => {
       tx.actividad.create({ data: { empresaId: B.empresaId, tipo: 'NOTA', titulo: 'intruso', contactoId: B.contactoId } }),
     ),
   );
+});
+
+test('canales, conversaciones y mensajes tampoco cruzan de empresa', async () => {
+  const conv = await comoEmpresa(B.empresaId, async (tx) => {
+    const canal = await tx.canal.create({
+      data: { empresaId: B.empresaId, tipo: 'PRUEBA', nombre: 'canal de B', identificador: `b-${sufijo}`, credenciales: 'v1:x:y:z' },
+    });
+    const c = await tx.conversacion.create({
+      data: { empresaId: B.empresaId, canalId: canal.id, contactoId: B.contactoId, direccion: '593990000000' },
+    });
+    await tx.mensaje.create({
+      data: { empresaId: B.empresaId, conversacionId: c.id, sentido: 'ENTRANTE', cuerpo: 'mensaje de B', estado: 'RECIBIDO' },
+    });
+    return c;
+  });
+  // Lo que llega de afuera (comoEmpresa) queda en la empresa del canal.
+  const desdeA = await conEmpresa(A, async (tx) => ({
+    canales: await tx.canal.count({ where: { nombre: 'canal de B' } }),
+    conversaciones: await tx.conversacion.count({ where: { id: conv.id } }),
+    mensajes: await tx.mensaje.count({ where: { cuerpo: 'mensaje de B' } }),
+  }));
+  assert.deepEqual(desdeA, { canales: 0, conversaciones: 0, mensajes: 0 });
+  // Ni meter un mensaje en una conversación de B desde A.
+  await assert.rejects(
+    conEmpresa(A, (tx) =>
+      tx.mensaje.create({
+        data: { empresaId: B.empresaId, conversacionId: conv.id, sentido: 'SALIENTE', cuerpo: 'intruso', estado: 'ENVIADO' },
+      }),
+    ),
+  );
+  // comoEmpresa sin empresa no corre.
+  await assert.rejects(comoEmpresa('', async () => null));
 });
 
 test('la aplicacion nunca puede leer las claves de los usuarios', async () => {

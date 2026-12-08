@@ -9,6 +9,8 @@ export interface Enlace {
   cuenta?: number;
   /** Pinta la cuenta en rojo (hay tareas vencidas). */
   alerta?: boolean;
+  /** Lo que lee un lector de pantalla para la cuenta. */
+  descripcion?: string;
 }
 
 export function Nav({ enlaces }: { enlaces: Enlace[] }) {
@@ -22,7 +24,7 @@ export function Nav({ enlaces }: { enlaces: Enlace[] }) {
           <Link key={e.href} href={e.href} className={activo ? 'activo' : undefined}>
             {e.texto}
             {!!e.cuenta && (
-              <span className={`cuenta-nav ${e.alerta ? 'alerta' : ''}`} aria-label={`${e.cuenta} pendientes${e.alerta ? ', hay vencidas' : ''}`}>
+              <span className={`cuenta-nav ${e.alerta ? 'alerta' : ''}`} aria-label={e.descripcion ?? `${e.cuenta} pendientes${e.alerta ? ', hay vencidas' : ''}`}>
                 {e.cuenta}
               </span>
             )}

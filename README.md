@@ -1,4 +1,8 @@
-# CRM multiempresa
+# olú — CRM multiempresa
+
+Marca: logo en `src/componentes/Logo.tsx` y `src/app/icon.svg`; colores
+morado `#2C1A4B`, rosa `#F5C8DC` y crema `#FAF5F1` (variables `--olu-*` en
+`src/app/globals.css`).
 
 CRM configurable para cualquier industria: el mismo sistema sirve a una
 asesora de seguros, a una concesionaria de autos o a cualquier negocio que
@@ -52,6 +56,8 @@ Una empresa nueva arranca desde una **plantilla por industria**
     src/lib/contexto.ts  quién pide, en qué empresa, con qué permisos
     src/lib/datos/     modelos de vista por entidad (aquí se recorta lo confidencial)
     src/app/           pantallas
+    src/canales/       WhatsApp Cloud API, correo (SMTP/IMAP) y cifrado de credenciales
+    src/app/api/canales/  webhook de WhatsApp y lectura programada del correo
     src/modulos/seguros/  motor de comisiones y lectura de PDF (por conectar)
     prisma/            esquema, migraciones (incluida la de RLS) y semilla
     tests/             pruebas sin base; tests/db/ pruebas contra Postgres
@@ -76,6 +82,14 @@ npm run dev              # http://localhost:3000
 
     DATABASE_URL="postgresql://postgres:postgres@localhost:5433/crm?schema=public"
     SESSION_SECRET="<cadena aleatoria de 32+ caracteres>"
+    CIFRADO_SECRET="<32 bytes en base64>"   # cifra tokens y claves de los canales
+    # Opcionales:
+    CRON_SECRET="<16+ caracteres>"          # habilita /api/canales/correo para el cron
+    URL_PUBLICA="https://crm.ejemplo.com"   # para mostrar la URL del webhook de WhatsApp
+
+Para generar `CIFRADO_SECRET`:
+`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
+Si se pierde o se cambia, hay que volver a escribir las credenciales de cada canal.
 
 Usuarios de la semilla (clave `Cambiar123*`):
 
@@ -97,7 +111,7 @@ npm run test:db   # aislamiento entre empresas (necesita db:servidor)
 1. **Postgres administrado** (Neon, Supabase, RDS…). El usuario con que se
    conecta la aplicación debe poder cambiar al rol de la app:
    `GRANT crm_app TO <usuario_de_la_app>;`
-2. **`SESSION_SECRET`** real, fuera del repositorio.
+2. **`SESSION_SECRET`** y **`CIFRADO_SECRET`** reales, fuera del repositorio.
 3. **Respaldos** automáticos de la base, creada en **UTF8**.
 4. **Alta de empresas desde la web** (hoy se crean con la semilla o con
    `crearEmpresa()` en `src/lib/alta.ts`) y cobro de suscripciones: fase 7.
@@ -110,8 +124,30 @@ npm run test:db   # aislamiento entre empresas (necesita db:servidor)
    responsable, cambio de etapa, ganada/perdida); bandeja de *Tareas* con
    vencidas, de hoy y próximas, propias o del equipo. Fechas y vencimientos en
    la zona horaria de cada empresa (`src/nucleo/fechas.ts`).
-3. Conversaciones: WhatsApp Business y correo en una bandeja
+3. **Conversaciones** ✓: bandeja única de WhatsApp Business (API oficial de
+   Meta), correo (SMTP/IMAP de cualquier proveedor) y un canal de prueba. Quien
+   escribe y no está en el CRM se crea como contacto a cargo del responsable
+   del canal; cada quien ve solo las conversaciones de sus contactos.
 4. Automatizaciones configurables
 5. Agenda, formularios y páginas de captura
 6. Módulos por industria (seguros: comisiones, cartera y PDF)
 7. Venta del software: alta de clientes, planes y cobro
+
+## Conectar canales
+
+En *Configuración → Canales*:
+
+- **WhatsApp Business** (API oficial de Meta). Hace falta una app en Meta for
+  Developers con el producto WhatsApp, el *Phone number ID*, un token
+  permanente de usuario del sistema y el *App Secret*. Al crear el canal, olú
+  muestra la URL del webhook y el token de verificación para pegarlos en Meta
+  (campo `messages`). Cada aviso se valida con la firma `X-Hub-Signature-256`.
+  Regla de Meta: 24 h después del último mensaje del cliente solo se pueden
+  enviar **plantillas aprobadas** (sin variables, por ahora).
+- **Correo**: servidores SMTP e IMAP y la clave (en Gmail o Microsoft 365, una
+  clave de aplicación). El buzón se lee con *Revisar correo* o con un cron que
+  llame `POST /api/canales/correo` con `Authorization: Bearer <CRON_SECRET>`.
+  La primera lectura solo marca el punto de partida.
+- **Prueba**: no envía nada; permite simular mensajes entrantes.
+
+Las credenciales se guardan cifradas (AES-256-GCM) y nunca llegan al navegador.

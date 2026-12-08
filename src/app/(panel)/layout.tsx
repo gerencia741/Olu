@@ -1,16 +1,23 @@
 import { exigirContexto, puede } from '@/lib/contexto.ts';
 import { empresasDelUsuario } from '@/lib/datos/configuracion.ts';
 import { contarMisTareas } from '@/lib/datos/actividades.ts';
+import { contarNoLeidas } from '@/lib/datos/conversaciones.ts';
 import { plantillaDe } from '@/nucleo/plantillas.ts';
 import { cambiarEmpresa, salir } from '../login/acciones.ts';
 import { Nav, type Enlace } from './nav.tsx';
+import { Logotipo } from '@/componentes/Logo.tsx';
 
 export default async function LayoutPanel({ children }: { children: React.ReactNode }) {
   const ctx = await exigirContexto();
-  const [empresas, tareas] = await Promise.all([empresasDelUsuario(ctx), contarMisTareas(ctx)]);
+  const [empresas, tareas, noLeidas] = await Promise.all([
+    empresasDelUsuario(ctx),
+    contarMisTareas(ctx),
+    contarNoLeidas(ctx),
+  ]);
 
   const enlaces: Enlace[] = [
     { href: '/', texto: 'Inicio' },
+    { href: '/conversaciones', texto: 'Conversaciones', cuenta: noLeidas, alerta: noLeidas > 0, descripcion: `${noLeidas} sin leer` },
     { href: '/contactos', texto: 'Contactos' },
     { href: '/oportunidades', texto: 'Oportunidades' },
     { href: '/tareas', texto: 'Tareas', cuenta: tareas.pendientes, alerta: tareas.vencidas > 0 },
@@ -23,6 +30,9 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
   return (
     <div className="marco">
       <aside className="barra">
+        <div className="logo-barra">
+          <Logotipo alto={30} />
+        </div>
         <div className="marca">
           {ctx.empresa.nombre}
           <small>{plantillaDe(ctx.empresa.industria).nombre}</small>

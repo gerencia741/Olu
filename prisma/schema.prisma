@@ -22,28 +22,31 @@ datasource db {
 
 /// Cada cliente del CRM (tenant).
 model Empresa {
-  id        String   @id @default(cuid())
-  nombre    String
-  slug      String   @unique
+  id          String   @id @default(cuid())
+  nombre      String
+  slug        String   @unique
   /// Plantilla con la que arranco: SEGUROS, AUTOS, GENERICA...
-  industria String
-  moneda    String   @default("USD")
+  industria   String
+  moneda      String   @default("USD")
   /// Zona IANA para fechas y vencimientos (America/Guayaquil, Europe/Madrid...).
-  zonaHoraria String @default("America/Guayaquil")
-  creadoEn  DateTime @default(now())
+  zonaHoraria String   @default("America/Guayaquil")
+  creadoEn    DateTime @default(now())
 
-  membresias    Membresia[]
-  roles         Rol[]
-  campos        DefinicionCampo[]
-  companias     Compania[]
-  contactos     Contacto[]
-  productos     Producto[]
-  embudos       Embudo[]
-  etapas        Etapa[]
-  oportunidades Oportunidad[]
-  lineas        OportunidadProducto[]
-  actividades   Actividad[]
-  auditoria     Auditoria[]
+  membresias     Membresia[]
+  roles          Rol[]
+  campos         DefinicionCampo[]
+  companias      Compania[]
+  contactos      Contacto[]
+  productos      Producto[]
+  embudos        Embudo[]
+  etapas         Etapa[]
+  oportunidades  Oportunidad[]
+  lineas         OportunidadProducto[]
+  actividades    Actividad[]
+  auditoria      Auditoria[]
+  canales        Canal[]
+  conversaciones Conversacion[]
+  mensajes       Mensaje[]
 }
 
 /// Persona que inicia sesion. Es global: una misma persona puede pertenecer a
@@ -82,6 +85,8 @@ model Membresia {
   auditoria          Auditoria[]
   tareasAsignadas    Actividad[]   @relation("Asignado")
   actividadesCreadas Actividad[]   @relation("Autor")
+  canalesResponsable Canal[]
+  mensajesEnviados   Mensaje[]
 
   @@unique([empresaId, usuarioId])
   @@index([usuarioId])
@@ -165,8 +170,9 @@ model Contacto {
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 
-  oportunidades Oportunidad[]
-  actividades   Actividad[]
+  oportunidades  Oportunidad[]
+  actividades    Actividad[]
+  conversaciones Conversacion[]
 
   @@index([empresaId, propietarioId])
   @@index([empresaId, email])
@@ -320,4 +326,88 @@ model Auditoria {
   creadoEn    DateTime   @default(now())
 
   @@index([empresaId, entidad, entidadId])
+}
+
+/// Por donde llegan y salen los mensajes: un numero de WhatsApp Business, un
+/// buzon de correo o un canal de prueba que no sale a ningun lado.
+model Canal {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  /// WHATSAPP | CORREO | PRUEBA
+  tipo          String
+  nombre        String
+  /// WhatsApp: phone_number_id de Meta. Correo: la direccion del buzon.
+  identificador String
+
+  /// Credenciales cifradas (src/canales/cifrado.ts). Nunca salen del servidor.
+  credenciales String?
+  /// Lo que el canal necesita recordar entre lecturas (p. ej. el ultimo UID leido por IMAP).
+  estado       Json    @default("{}")
+
+  /// Quien recibe los contactos nuevos que escriben por este canal.
+  responsableId String?
+  responsable   Membresia? @relation(fields: [responsableId], references: [id], onDelete: SetNull)
+
+  activo   Boolean  @default(true)
+  creadoEn DateTime @default(now())
+
+  conversaciones Conversacion[]
+
+  @@unique([empresaId, tipo, identificador])
+}
+
+/// Un hilo con un contacto por un canal (un numero o una direccion de correo).
+model Conversacion {
+  id         String   @id @default(cuid())
+  empresaId  String
+  empresa    Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  canalId    String
+  canal      Canal    @relation(fields: [canalId], references: [id], onDelete: Cascade)
+  contactoId String
+  contacto   Contacto @relation(fields: [contactoId], references: [id], onDelete: Cascade)
+
+  /// Numero (solo digitos) o correo del otro lado.
+  direccion String
+
+  ultimoMensajeEn  DateTime  @default(now())
+  /// WhatsApp solo deja escribir texto libre 24 h despues del ultimo mensaje del cliente.
+  ultimoEntranteEn DateTime?
+  noLeida          Boolean   @default(false)
+  cerrada          Boolean   @default(false)
+  creadoEn         DateTime  @default(now())
+
+  mensajes Mensaje[]
+
+  @@unique([canalId, direccion])
+  @@index([empresaId, ultimoMensajeEn])
+  @@index([empresaId, contactoId])
+}
+
+model Mensaje {
+  id             String       @id @default(cuid())
+  empresaId      String
+  empresa        Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  conversacionId String
+  conversacion   Conversacion @relation(fields: [conversacionId], references: [id], onDelete: Cascade)
+
+  /// ENTRANTE | SALIENTE
+  sentido String
+  asunto  String?
+  cuerpo  String
+
+  /// Salientes: PENDIENTE | ENVIADO | ENTREGADO | LEIDO | FALLIDO. Entrantes: RECIBIDO.
+  estado    String
+  error     String?
+  /// Id del proveedor (wamid de WhatsApp, Message-ID del correo). Evita duplicados.
+  idExterno String?
+
+  autorId String?
+  autor   Membresia? @relation(fields: [autorId], references: [id], onDelete: SetNull)
+
+  creadoEn DateTime @default(now())
+
+  @@unique([empresaId, idExterno])
+  @@index([conversacionId, creadoEn])
 }

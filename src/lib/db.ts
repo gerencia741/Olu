@@ -5,6 +5,7 @@
 //   Level Security (ver prisma/migrations/*_seguridad_por_empresa). Aunque una
 //   consulta olvide filtrar por empresa, la base no devuelve ni acepta filas
 //   de otra.
+// - comoEmpresa(): con RLS pero sin usuario, para webhooks y lectura de buzones.
 // - comoSistema(): sin RLS. Solo para el login, el cambio de empresa y el alta
 //   de empresas y usuarios. No usarlo para leer datos de negocio.
 //
@@ -29,6 +30,23 @@ export async function conEmpresa<T>(alcance: Alcance, trabajo: (tx: Tx) => Promi
   return prisma.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT set_config('app.empresa_id', ${alcance.empresaId}, true), set_config('app.usuario_id', ${alcance.usuarioId}, true)`;
+      await tx.$executeRawUnsafe('SET LOCAL ROLE crm_app');
+      return trabajo(tx);
+    },
+    { timeout: 20_000 },
+  );
+}
+
+/**
+ * Igual que conEmpresa pero sin usuario: para lo que llega de afuera sin
+ * sesion (webhooks de WhatsApp, lectura del buzon de correo). La empresa sale
+ * del canal, nunca del contenido del mensaje. RLS sigue aplicando.
+ */
+export async function comoEmpresa<T>(empresaId: string, trabajo: (tx: Tx) => Promise<T>): Promise<T> {
+  if (!empresaId) throw new Error('comoEmpresa sin empresa');
+  return prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.empresa_id', ${empresaId}, true), set_config('app.usuario_id', '', true)`;
       await tx.$executeRawUnsafe('SET LOCAL ROLE crm_app');
       return trabajo(tx);
     },

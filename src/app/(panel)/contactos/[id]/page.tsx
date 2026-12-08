@@ -7,6 +7,10 @@ import { FormularioContacto } from '../FormularioContacto.tsx';
 import { eliminar } from '../acciones.ts';
 import { Historial } from '../../actividades/Historial.tsx';
 import { NuevaActividad } from '../../actividades/NuevaActividad.tsx';
+import { NuevaConversacion } from '../../conversaciones/NuevaConversacion.tsx';
+import { IconoCanal } from '../../conversaciones/IconoCanal.tsx';
+import { iniciar } from '../../conversaciones/acciones.ts';
+import { haceCuanto } from '@/nucleo/fechas.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +19,7 @@ export default async function FichaContacto({ params }: { params: Promise<{ id: 
   const ctx = await exigirContexto();
   const datos = await cargarContacto(ctx, id);
   if (!datos) notFound();
-  const { contacto: c, oportunidades, defs, responsables, actividades } = datos;
+  const { contacto: c, oportunidades, defs, responsables, actividades, conversaciones, canales } = datos;
 
   return (
     <>
@@ -67,6 +71,36 @@ export default async function FichaContacto({ params }: { params: Promise<{ id: 
               </table>
             )}
           </div>
+
+          <h2>Conversaciones</h2>
+          {conversaciones.length > 0 && (
+            <ul className="conversaciones-contacto">
+              {conversaciones.map((v) => (
+                <li key={v.id}>
+                  <IconoCanal tipo={v.tipo} />
+                  <Link href={`/conversaciones/${v.id}`}>{v.canal}</Link>
+                  <span className="tenue">
+                    {v.mensajes} mensaje{v.mensajes === 1 ? '' : 's'} · {haceCuanto(v.ultimoMensajeEn, new Date(), ctx.empresa.zonaHoraria)}
+                    {v.cerrada ? ' · cerrada' : ''}
+                  </span>
+                  {v.noLeida && <span className="etiqueta ABIERTA">Sin leer</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {canales.length > 0 ? (
+            <NuevaConversacion canales={canales} accion={iniciar.bind(null, c.id)} />
+          ) : (
+            <p className="tenue">
+              No hay canales de mensajería activos.
+              {puede(ctx, 'CONFIGURAR') && (
+                <>
+                  {' '}
+                  <Link href="/configuracion/canales">Configura WhatsApp o correo</Link>.
+                </>
+              )}
+            </p>
+          )}
 
           <h2>Actividad</h2>
           <NuevaActividad

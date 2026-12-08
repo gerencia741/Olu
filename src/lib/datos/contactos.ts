@@ -3,6 +3,8 @@ import { alcanzaA, enEmpresa, filtroResponsable, puede, type Contexto } from '..
 import { auditar, definicionesVisibles, entradaCampos, numero, responsablesAsignables, texto } from './comun.ts';
 import { fusionar, leerValores, recortar, type Valores } from '@/nucleo/campos.ts';
 import { historial, registrarEvento } from './actividades.ts';
+import { conversacionesDeContacto } from './conversaciones.ts';
+import { canalesActivos } from './canales.ts';
 
 export interface FilaContacto {
   id: string;
@@ -74,6 +76,8 @@ export async function cargarContacto(ctx: Contexto, id: string) {
       defs,
       responsables: await responsablesAsignables(ctx, tx),
       actividades: await historial(ctx, tx, { contactoId: id }),
+      conversaciones: await conversacionesDeContacto(tx, id),
+      canales: await canalesActivos(tx),
       contacto: {
         id: c.id,
         nombres: c.nombres,
