@@ -63,6 +63,10 @@ Una empresa nueva arranca desde una **plantilla por industria**
     src/campanas/         reglas de campañas: segmento, destinatarios, bajas y métricas
     src/correo/diseno.ts  correos con diseño: bloques, HTML para correo y texto plano
     src/reportes/         periodos de los reportes (lógica pura)
+    src/cobros/reglas.ts  cotizaciones y cobros: líneas, totales en centavos, estados, PayPhone
+    src/lib/pasarelas.ts  Stripe y PayPhone con las credenciales de cada empresa
+    src/lib/datos/cobros.ts, cobros-publico.ts, proveedores-pago.ts  equipo, cliente y formas de pago
+    src/app/d/, src/app/pago/  enlace del cliente (/d/<token>) y vuelta de Stripe y PayPhone
     src/lib/datos/reportes.ts  consultas de los reportes, con el alcance de cada rol
     src/contactos/        filtros de contactos y reglas para importar un CSV
     src/nucleo/csv.ts     leer y escribir CSV (Excel en español, sin fórmulas)
@@ -329,6 +333,12 @@ Con `AUTOMATIZACIONES_PROCESO=apagado`, `CORREO_PROCESO=apagado` y
    computadora y celular, en campañas y en el paso *Enviar mensaje*; página de
    *Reportes* con periodos, comparación con el periodo anterior, origen de los
    contactos, embudos, equipo, canales, campañas y automatizaciones, y CSV.
+13. **Cotizaciones y cobros a clientes** ✓: cada empresa cotiza y cobra a sus
+   clientes con un enlace; el cliente acepta la cotización o paga con
+   tarjeta (Stripe, con la cuenta de la empresa), PayPhone (Ecuador) o
+   transferencia; pagos parciales y registrados a mano; disparadores *un
+   cliente paga un cobro* y *un cliente acepta una cotización*; *Cobrado* en
+   Reportes. No emite facturas tributarias.
 
 ## Contactos: importar, exportar y listas
 
@@ -492,6 +502,49 @@ mismo largo (el año, con las mismas fechas del año pasado).
 
 *Descargar CSV* baja todo el reporte en un archivo. No hay comisiones aquí:
 siguen solo en su sección, con su permiso.
+
+## Cotizaciones y cobros a clientes
+
+En *Cotizaciones y cobros* (permiso *Hacer cotizaciones y cobros*; los roles
+que configuran la empresa lo reciben). Son documentos para el cliente, **no
+facturas**: la factura legal (p. ej. la electrónica del SRI) la sigue
+emitiendo cada empresa en su sistema.
+
+- **Cotización**: borrador → *enviada* → el cliente la acepta o la rechaza en
+  su enlace (o alguien del equipo lo marca). Con *Crear cobro* pasa a un
+  cobro con las mismas líneas.
+- **Cobro**: borrador → *por cobrar* → *pagado en parte* → *pagado*. Sin
+  pagos se puede anular. Los pagos a mano (transferencia, efectivo, tarjeta
+  en el local) se pueden quitar si fueron un error; los de Stripe y PayPhone
+  se devuelven desde su panel.
+- Líneas con cantidad, precio, descuento e IVA por línea; los totales se
+  calculan en centavos. Se arman desde cero, desde los productos o desde una
+  oportunidad (botones *Cotizar* y *Cobrar*).
+- El enlace `/d/<token>` no pide sesión; se puede mandar desde la propia
+  página por un canal (queda en Conversaciones) o copiarlo. El cliente puede
+  imprimirlo o guardarlo como PDF.
+- Cada pago queda en el historial del contacto y de la oportunidad, y dispara
+  las automatizaciones *un cliente paga un cobro* (solo al quedar pagado del
+  todo, o con cada abono) y *un cliente acepta una cotización*.
+
+**Formas de pago** (*Configuración → Cobros*). El dinero va directo a la
+cuenta de la empresa; olú no lo toca. Las claves se guardan cifradas.
+
+- **Stripe**: la clave secreta de la cuenta de la empresa (`sk_test_` para
+  probar). El cliente paga en Stripe Checkout y al volver olú lee la sesión
+  con esa clave. Si cierra la pestaña antes, el servidor revisa los pagos
+  abiertos cada 2 minutos (o el cron de `/api/automatizaciones`). Opcional:
+  webhook `/api/cobros/stripe/<empresa>` con `checkout.session.completed`;
+  olú no confía en el cuerpo, vuelve a leer el evento en Stripe.
+- **PayPhone** (solo en dólares): token y Store ID de una aplicación WEB de
+  PayPhone Developers, con la URL de respuesta `<URL_PUBLICA>/pago/payphone`.
+  olú confirma el pago al volver el cliente; si no vuelve en 5 minutos,
+  PayPhone lo reversa solo.
+- **Transferencia**: los datos de la cuenta, tal como los verá el cliente.
+  Alguien del equipo registra el pago al verlo en el banco.
+
+En producción `URL_PUBLICA` debe ser la dirección real: con ella se arman los
+enlaces y las URL de vuelta.
 
 ## Agenda y captura
 

@@ -17,6 +17,8 @@ export const DISPARADORES = {
   SIN_ACTIVIDAD: 'Un contacto pasa días sin actividad',
   OPORTUNIDAD_ESTANCADA: 'Una oportunidad lleva días en la misma etapa',
   WEBHOOK_RECIBIDO: 'Llega un aviso de otra app (webhook)',
+  PAGO_RECIBIDO: 'Un cliente paga un cobro',
+  COTIZACION_ACEPTADA: 'Un cliente acepta una cotización',
 } as const;
 export type Disparador = keyof typeof DISPARADORES;
 
@@ -58,6 +60,9 @@ export const FILTROS = {
   POLIZA_EMITIDA: z.object({ productoId: z.string().max(40).optional().default('') }),
   POLIZA_CAIDA: z.object({ productoId: z.string().max(40).optional().default('') }),
   ETIQUETA_AGREGADA: z.object({ etiqueta: textoCorto(60) }),
+  /** soloCompleto: solo cuando el cobro queda pagado del todo (no con abonos). */
+  PAGO_RECIBIDO: z.object({ soloCompleto: z.boolean().optional().default(true) }),
+  COTIZACION_ACEPTADA: z.object({}),
   FECHA_CONTACTO: z.object({
     /** Clave de un campo personalizado de tipo fecha. */
     campo: id,
@@ -443,6 +448,8 @@ export type Evento =
   | { tipo: 'POLIZA_EMITIDA' | 'POLIZA_CAIDA'; contactoId: string; polizaId: string; productoId: string }
   | { tipo: 'ETIQUETA_AGREGADA'; contactoId: string; etiqueta: string }
   | { tipo: 'WEBHOOK_RECIBIDO'; contactoId: string; token: string }
+  | { tipo: 'PAGO_RECIBIDO'; contactoId: string; documentoId: string; completo: boolean; oportunidadId?: string }
+  | { tipo: 'COTIZACION_ACEPTADA'; contactoId: string; documentoId: string; oportunidadId?: string }
   /** Por tiempo: ya vienen calculados para una automatización y una ocurrencia (clave). */
   | { tipo: DisparadorDeTiempo; contactoId: string; automatizacionId: string; clave: string; oportunidadId?: string };
 
@@ -491,6 +498,12 @@ export function coincide(disparador: string, filtroGuardado: unknown, e: Evento,
       const f = FILTROS.WEBHOOK_RECIBIDO.safeParse(filtroGuardado ?? {});
       return f.success && !!f.data.token && f.data.token === e.token;
     }
+    case 'PAGO_RECIBIDO': {
+      const f = FILTROS.PAGO_RECIBIDO.safeParse(filtroGuardado ?? {});
+      return f.success && (!f.data.soloCompleto || e.completo);
+    }
+    case 'COTIZACION_ACEPTADA':
+      return true;
     case 'FECHA_CONTACTO':
     case 'SIN_ACTIVIDAD':
     case 'OPORTUNIDAD_ESTANCADA':

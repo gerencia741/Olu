@@ -22,3 +22,9 @@ export function dineroExacto(monto: number, moneda = 'USD'): string {
 export function porcentaje(fraccion: number): string {
   return new Intl.NumberFormat('es-EC', { style: 'percent', maximumFractionDigits: 2 }).format(fraccion);
 }
+
+/** Fecha en la zona horaria de la empresa (para momentos exactos, no fechas puras). */
+export function fechaEn(valor: Date | string, zona: string): string {
+  const d = typeof valor === 'string' ? new Date(valor) : valor;
+  return new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeZone: zona }).format(d);
+}

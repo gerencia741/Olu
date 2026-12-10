@@ -76,6 +76,7 @@ function filtroInicial(d: Disparador, o: Opciones): Record<string, unknown> {
   if (d === 'SIN_ACTIVIDAD') return { dias: 30 };
   if (d === 'OPORTUNIDAD_ESTANCADA') return { dias: 7, etapaId: '' };
   if (d === 'ETIQUETA_AGREGADA') return { etiqueta: '' };
+  if (d === 'PAGO_RECIBIDO') return { soloCompleto: true };
   return {};
 }
 
@@ -201,6 +202,18 @@ export function Editor({ inicial, opciones, accion }: { inicial: Definicion; opc
             <input id="a-etiqueta" value={String(f.etiqueta ?? '')} onChange={(e) => cambiarFiltro({ etiqueta: e.target.value })} placeholder="interesado" />
             <span className="ayuda">Cuando una persona (también en lote), un webhook, otra automatización o una importación con automatizaciones se la pone.</span>
           </div>
+        )}
+        {d.disparador === 'PAGO_RECIBIDO' && (
+          <div className="campo">
+            <label className="casilla-texto">
+              <input type="checkbox" checked={f.soloCompleto !== false} onChange={(e) => cambiarFiltro({ soloCompleto: e.target.checked })} /> Solo cuando el cobro
+              queda pagado del todo (no con cada abono)
+            </label>
+            <span className="ayuda">Pagos en línea (Stripe, PayPhone) y los que alguien registra a mano. Si el cobro está ligado a una oportunidad, los pasos de oportunidad la usan.</span>
+          </div>
+        )}
+        {d.disparador === 'COTIZACION_ACEPTADA' && (
+          <span className="ayuda">Cuando el cliente toca «Acepto» en el enlace de la cotización. Útil para crear la tarea de seguimiento o mover la oportunidad.</span>
         )}
         {d.disparador === 'FECHA_CONTACTO' &&
           (camposFecha.length ? (

@@ -198,6 +198,36 @@ test('correos con diseño tampoco cruzan de empresa', async () => {
   await comoEmpresa(B.empresaId, (tx) => tx.plantillaCorreo.delete({ where: { id: deB.id } }));
 });
 
+test('cotizaciones, cobros, pagos y formas de pago tampoco cruzan de empresa', async () => {
+  const deB = await comoEmpresa(B.empresaId, async (tx) => {
+    const doc = await tx.documentoCobro.create({
+      data: { empresaId: B.empresaId, tipo: 'COBRO', numero: 900_000 + Math.floor(Math.random() * 99_999), contactoId: B.contactoId, moneda: 'USD', total: 10, estado: 'PENDIENTE', token: `tok-${sufijo}-b-xxxxxxxxxxxx` },
+    });
+    const pago = await tx.pago.create({ data: { empresaId: B.empresaId, documentoId: doc.id, monto: 10, metodo: 'TRANSFERENCIA' } });
+    const intento = await tx.intentoPago.create({ data: { empresaId: B.empresaId, documentoId: doc.id, proveedor: 'STRIPE', idExterno: `cs_${sufijo}`, monto: 10 } });
+    const proveedor = await tx.proveedorPago.upsert({
+      where: { empresaId_tipo: { empresaId: B.empresaId, tipo: 'TRANSFERENCIA' } },
+      create: { empresaId: B.empresaId, tipo: 'TRANSFERENCIA', instrucciones: 'cuenta secreta de B' },
+      update: {},
+    });
+    return { doc: doc.id, pago: pago.id, intento: intento.id, proveedor: proveedor.id };
+  });
+  const vistos = await conEmpresa(A, async (tx) => [
+    await tx.documentoCobro.count({ where: { id: deB.doc } }),
+    await tx.pago.count({ where: { id: deB.pago } }),
+    await tx.intentoPago.count({ where: { id: deB.intento } }),
+    await tx.proveedorPago.count({ where: { id: deB.proveedor } }),
+  ]);
+  assert.deepEqual(vistos, [0, 0, 0, 0]);
+  const marcados = await conEmpresa(A, (tx) => tx.documentoCobro.updateMany({ where: { id: deB.doc }, data: { estado: 'PAGADO' } }));
+  assert.equal(marcados.count, 0);
+  await assert.rejects(conEmpresa(A, (tx) => tx.pago.create({ data: { empresaId: B.empresaId, documentoId: deB.doc, monto: 1, metodo: 'OTRO' } })));
+  await comoEmpresa(B.empresaId, async (tx) => {
+    await tx.documentoCobro.delete({ where: { id: deB.doc } });
+    await tx.proveedorPago.delete({ where: { id: deB.proveedor } });
+  });
+});
+
 test('calendarios, citas, formularios, respuestas y páginas tampoco cruzan de empresa', async () => {
   const slug = `captura-${sufijo}`;
   const deB = await comoEmpresa(B.empresaId, async (tx) => {

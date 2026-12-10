@@ -13,6 +13,7 @@ export const PERMISOS = {
   CAMPANAS: 'Crear y enviar campañas masivas por correo y WhatsApp',
   IMPORTAR: 'Importar contactos desde un archivo (CSV)',
   EXPORTAR: 'Exportar contactos a un archivo (CSV)',
+  COBROS: 'Hacer cotizaciones y cobros a clientes y registrar sus pagos',
 } as const;
 
 export type Permiso = keyof typeof PERMISOS;

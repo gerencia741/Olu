@@ -68,6 +68,10 @@ model Empresa {
   listas           ListaContactos[]
   importaciones    Importacion[]
   plantillasCorreo PlantillaCorreo[]
+  documentosCobro  DocumentoCobro[]
+  pagos            Pago[]
+  intentosPago     IntentoPago[]
+  proveedoresPago  ProveedorPago[]
 }
 
 /// Persona que inicia sesion. Es global: una misma persona puede pertenecer a
@@ -121,6 +125,8 @@ model Membresia {
   listas             ListaContactos[]
   importaciones      Importacion[]
   plantillasCorreo   PlantillaCorreo[]
+  documentosCobro    DocumentoCobro[]
+  pagosRegistrados   Pago[]
 
   @@unique([empresaId, usuarioId])
   @@index([usuarioId])
@@ -220,6 +226,7 @@ model Contacto {
   envios         EnvioFormulario[]
   polizas        Poliza[]
   campanas       DestinatarioCampana[]
+  documentosCobro DocumentoCobro[]
 
   @@index([empresaId, propietarioId])
   @@index([importacionId])
@@ -310,6 +317,7 @@ model Oportunidad {
   lineas      OportunidadProducto[]
   actividades Actividad[]
   polizas     Poliza[]
+  documentosCobro DocumentoCobro[]
 
   @@index([empresaId, embudoId, etapaId])
   @@index([empresaId, propietarioId])
@@ -977,4 +985,132 @@ model PlantillaCorreo {
   campanas Campana[]
 
   @@index([empresaId, nombre])
+}
+
+/// Cotización o cobro a un cliente de la empresa (reglas en src/cobros/reglas.ts).
+/// No es una factura tributaria: esa la emite cada empresa en su sistema.
+model DocumentoCobro {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  /// COTIZACION | COBRO
+  tipo   String
+  /// Correlativo por empresa y tipo (COT-0001, CB-0001).
+  numero Int
+
+  contactoId    String
+  contacto      Contacto     @relation(fields: [contactoId], references: [id], onDelete: Cascade)
+  oportunidadId String?
+  oportunidad   Oportunidad? @relation(fields: [oportunidadId], references: [id], onDelete: SetNull)
+  /// La cotización de la que salió este cobro.
+  origenId      String?
+  origen        DocumentoCobro?  @relation("Origen", fields: [origenId], references: [id], onDelete: SetNull)
+  derivados     DocumentoCobro[] @relation("Origen")
+
+  titulo String @default("")
+  /// [{ descripcion, cantidad, precio, descuento, impuesto, productoId }] validado con LINEAS.
+  lineas Json   @default("[]")
+  notas  String @default("")
+  moneda String
+
+  /// Calculados al guardar (src/cobros/reglas.ts → totales).
+  subtotal  Decimal @default(0) @db.Decimal(14, 2)
+  impuestos Decimal @default(0) @db.Decimal(14, 2)
+  total     Decimal @default(0) @db.Decimal(14, 2)
+  pagado    Decimal @default(0) @db.Decimal(14, 2)
+
+  /// Cotización: BORRADOR | ENVIADA | ACEPTADA | RECHAZADA.
+  /// Cobro: BORRADOR | PENDIENTE | PARCIAL | PAGADO | ANULADO.
+  estado  String    @default("BORRADOR")
+  venceEn DateTime?
+  /// Enlace público (/d/<token>) que se le manda al cliente.
+  token   String    @unique
+
+  enviadoEn    DateTime?
+  respondidoEn DateTime?
+  pagadoEn     DateTime?
+
+  autorId String?
+  autor   Membresia? @relation(fields: [autorId], references: [id], onDelete: SetNull)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  pagos    Pago[]
+  intentos IntentoPago[]
+
+  @@unique([empresaId, tipo, numero])
+  @@index([empresaId, tipo, estado])
+  @@index([empresaId, contactoId])
+}
+
+/// Un pago recibido de un cobro: en línea (Stripe, PayPhone) o registrado a mano.
+model Pago {
+  id          String         @id @default(cuid())
+  empresaId   String
+  empresa     Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  documentoId String
+  documento   DocumentoCobro @relation(fields: [documentoId], references: [id], onDelete: Cascade)
+
+  monto      Decimal @db.Decimal(14, 2)
+  /// STRIPE | PAYPHONE | TRANSFERENCIA | EFECTIVO | TARJETA | OTRO
+  metodo     String
+  referencia String?
+  /// Id del proveedor; evita registrar dos veces el mismo pago.
+  idExterno  String?
+  fecha      DateTime @default(now())
+
+  registradoPorId String?
+  registradoPor   Membresia? @relation(fields: [registradoPorId], references: [id], onDelete: SetNull)
+
+  creadoEn DateTime @default(now())
+
+  @@unique([empresaId, metodo, idExterno])
+  @@index([empresaId, fecha])
+  @@index([documentoId])
+}
+
+/// Un intento de pago en línea: la sesión de Stripe o la transacción de PayPhone.
+model IntentoPago {
+  id          String         @id @default(cuid())
+  empresaId   String
+  empresa     Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  documentoId String
+  documento   DocumentoCobro @relation(fields: [documentoId], references: [id], onDelete: Cascade)
+
+  /// STRIPE | PAYPHONE
+  proveedor String
+  /// Stripe: id de la sesión de Checkout. PayPhone: el clientTransactionId.
+  idExterno String
+  monto     Decimal @db.Decimal(14, 2)
+  /// PENDIENTE | PAGADO | FALLIDO | VENCIDO
+  estado    String  @default("PENDIENTE")
+  detalle   String?
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  @@unique([proveedor, idExterno])
+  @@index([estado, creadoEn])
+}
+
+/// Cómo cobra la empresa: su cuenta de Stripe, su comercio de PayPhone o
+/// datos para transferencia. Las claves van cifradas (src/canales/cifrado.ts).
+model ProveedorPago {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  /// STRIPE | PAYPHONE | TRANSFERENCIA
+  tipo          String
+  activo        Boolean @default(true)
+  credenciales  String?
+  /// Transferencia: banco, cuenta, titular… tal como lo verá el cliente.
+  instrucciones String  @default("")
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  @@unique([empresaId, tipo])
 }

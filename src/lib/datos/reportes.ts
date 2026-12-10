@@ -4,6 +4,7 @@ import type { Tx } from '../db.ts';
 import { enEmpresa, filtroResponsable, puede, type Contexto } from '../contexto.ts';
 import { numero } from './comun.ts';
 import { cubetasDe, periodoAnterior, type Periodo } from '@/reportes/periodo.ts';
+import { cobradoEnPeriodo } from './cobros.ts';
 
 // Reportes: qué pasó en un periodo. Todo respeta el alcance del rol (cada
 // quien ve los números de sus contactos, de su equipo o de toda la empresa).
@@ -238,7 +239,7 @@ export async function reporte(ctx: Contexto, p: Periodo) {
   const anterior = periodoAnterior(p, zona);
   return enEmpresa(ctx, async (tx) => {
     const a = await alcanceDe(ctx, tx);
-    const [actual, previo, tiempo, origenes, embudos, equipo, canales, deCampanas, deAutomatizaciones] = await Promise.all([
+    const [actual, previo, tiempo, origenes, embudos, equipo, canales, deCampanas, deAutomatizaciones, cobrado, cobradoAntes] = await Promise.all([
       totales(tx, p, a),
       totales(tx, anterior, a),
       serie(tx, p, a, zona),
@@ -248,8 +249,22 @@ export async function reporte(ctx: Contexto, p: Periodo) {
       porCanal(tx, p, a),
       puede(ctx, 'CAMPANAS') ? campanas(tx, p) : null,
       puede(ctx, 'CONFIGURAR') ? automatizaciones(tx, p) : null,
+      puede(ctx, 'COBROS') ? cobradoEnPeriodo(tx, p.desde, p.hasta, a) : null,
+      puede(ctx, 'COBROS') ? cobradoEnPeriodo(tx, anterior.desde, anterior.hasta, a) : null,
     ]);
-    return { anterior, actual, previo, serie: tiempo, origenes, embudos, equipo, canales, campanas: deCampanas, automatizaciones: deAutomatizaciones };
+    return {
+      anterior,
+      actual,
+      previo,
+      serie: tiempo,
+      origenes,
+      embudos,
+      equipo,
+      canales,
+      campanas: deCampanas,
+      automatizaciones: deAutomatizaciones,
+      cobros: cobrado && cobradoAntes ? { actual: cobrado, previo: cobradoAntes } : null,
+    };
   });
 }
 

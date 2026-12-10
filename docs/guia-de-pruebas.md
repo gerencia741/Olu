@@ -133,6 +133,20 @@ Estas direcciones son públicas: ábrelas en una ventana de incógnito.
 | 9b.3 | Entra como vendedor (alcance propio) | Solo ve sus números y su fila en *Equipo*; no ve campañas ni automatizaciones si no tiene esos permisos |
 | 9b.4 | *Descargar CSV* y ábrelo en Excel | Se abre con acentos bien y una sección debajo de otra |
 
+## 9c. Cotizaciones y cobros
+
+| # | Haz esto | Debería pasar |
+|---|---|---|
+| 9c.1 | Configuración → Cobros → escribe datos de transferencia y guarda | Dice *Conectado* / *Visible en los cobros*. Una clave `pk_…` en Stripe da error |
+| 9c.2 | Cotizaciones y cobros → Nueva cotización → elige un contacto, agrega un producto con IVA 15 % y una línea sin IVA | Subtotal, IVA y total cuadran al centavo |
+| 9c.3 | Guarda y toca *Dejar lista para enviar*; abre el enlace en incógnito | El cliente ve la cotización sin iniciar sesión y puede aceptarla o rechazarla |
+| 9c.4 | Acéptala | Queda *Aceptada*; en la ficha del contacto aparece en el historial |
+| 9c.5 | *Crear cobro* → *Dejar listo para cobrar*; abre su enlace | Muestra lo que falta y los datos de transferencia |
+| 9c.6 | Registra un pago menor al total, luego el resto | Pasa a *Pagado en parte* y luego *Pagado*; no deja registrar más de lo que falta |
+| 9c.7 | Crea una automatización *Un cliente paga un cobro* con una nota y repite 9c.6 | La nota se crea solo al quedar pagado del todo |
+| 9c.8 | Con una clave `sk_test_` de tu cuenta de Stripe: paga un cobro con la tarjeta 4242 4242 4242 4242 | Vuelve al enlace con *Recibimos tu pago* y el cobro queda pagado |
+| 9c.9 | Reportes | Aparece *Cobrado* con lo pagado en el periodo |
+
 ## 10. Productos, pólizas y comisiones (Financial Freedom)
 
 | # | Haz esto | Debería pasar |
@@ -185,7 +199,8 @@ consola de plataforma y cobro por suscripción. Falta:
 - Encuestas y cuestionarios de varios pasos.
 
 **Ventas y cobros a clientes**
-- Facturas, cotizaciones, links de pago y suscripciones para los clientes de cada empresa.
+- Suscripciones y cobros recurrentes a los clientes de cada empresa (hoy cada cobro es de una vez).
+- Facturación electrónica (SRI u otros): olú no emite facturas tributarias, a propósito.
 - Documentos y contratos con firma electrónica.
 
 **Marketing**

@@ -16,13 +16,15 @@ import { ListaCitas } from '../../agenda/ListaCitas.tsx';
 import { ESTADOS_POLIZA } from '@/modulos/seguros/reglas.ts';
 import { dineroExacto } from '@/lib/formato.ts';
 import { volverARecibir } from '../../campanas/acciones.ts';
+import { documentosDeContacto } from '@/lib/datos/cobros.ts';
+import { nombreEstado } from '@/cobros/reglas.ts';
 
 export const dynamic = 'force-dynamic';
 
 export default async function FichaContacto({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await exigirContexto();
-  const datos = await cargarContacto(ctx, id);
+  const [datos, documentos] = await Promise.all([cargarContacto(ctx, id), documentosDeContacto(ctx, id)]);
   if (!datos) notFound();
   const { contacto: c, oportunidades, defs, responsables, actividades, conversaciones, canales, citas, polizas } = datos;
   const ahora = new Date();
@@ -112,6 +114,27 @@ export default async function FichaContacto({ params }: { params: Promise<{ id: 
               </div>
               <p>
                 <Link href={`/polizas/nueva?contacto=${c.id}`}>+ Registrar póliza</Link>
+              </p>
+            </>
+          )}
+
+          {documentos && (
+            <>
+              <h2>Cotizaciones y cobros</h2>
+              {documentos.length > 0 && (
+                <ul className="lista-simple">
+                  {documentos.map((d) => (
+                    <li key={d.id}>
+                      <Link href={`/cobros/${d.id}`}>{d.numeroVisible}</Link> {d.titulo && <span>· {d.titulo} </span>}
+                      <span className={`estado-doc ${d.estado}`}>{nombreEstado(d.estado)}</span>{' '}
+                      <span className="tenue">{dineroExacto(d.total, d.moneda)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="fila-acciones">
+                <Link href={`/cobros/nuevo?tipo=COTIZACION&contacto=${c.id}`}>+ Cotización</Link>
+                <Link href={`/cobros/nuevo?tipo=COBRO&contacto=${c.id}`}>+ Cobro</Link>
               </p>
             </>
           )}

@@ -141,6 +141,15 @@ export default async function Reportes({ searchParams }: { searchParams: Promise
             {a.mensajes.recibidos} recibidos · {a.mensajes.enviados} enviados
           </div>
         </div>
+        {r.cobros && (
+          <div className="tarjeta">
+            <div className="rotulo">Cobrado</div>
+            <div className="valor">{dinero(r.cobros.actual.monto, m)}</div>
+            <div className="nota">
+              {r.cobros.actual.cantidad} pago(s) · <Cambio actual={r.cobros.actual.monto} anterior={r.cobros.previo.monto} /> antes {dinero(r.cobros.previo.monto, m)}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="graficos">

@@ -40,6 +40,16 @@ export default async function FichaOportunidad({ params }: { params: Promise<{ i
               Registrar póliza
             </Link>
           ))}
+        {puede(ctx, 'COBROS') && (
+          <div className="fila-acciones">
+            <Link href={`/cobros/nuevo?tipo=COTIZACION&oportunidad=${o.id}`} className="boton secundario">
+              Cotizar
+            </Link>
+            <Link href={`/cobros/nuevo?tipo=COBRO&oportunidad=${o.id}`} className="boton secundario">
+              Cobrar
+            </Link>
+          </div>
+        )}
       </div>
 
       <div className="dos-columnas">
