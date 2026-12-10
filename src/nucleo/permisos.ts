@@ -10,6 +10,7 @@ export const PERMISOS = {
   CATALOGO: 'Crear y editar productos del catálogo',
   COMISIONES: 'Ver comisiones: tabla por producto, comisión de cada póliza, depósitos y cartera por cobrar',
   FACTURACION: 'Ver el plan de olú, cambiarlo y pagar la suscripción',
+  CAMPANAS: 'Crear y enviar campañas masivas por correo y WhatsApp',
 } as const;
 
 export type Permiso = keyof typeof PERMISOS;

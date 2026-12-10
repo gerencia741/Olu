@@ -445,3 +445,18 @@ ul.modulos li p { margin: 6px 0 0 26px; }
 .bienvenida { margin: 0 0 18px; display: grid; gap: 6px; } .bienvenida p { margin: 0; }
 .pago-portal { display: grid; gap: 8px; justify-items: start; margin: 0 0 18px; } .pago-portal p { margin: 0; } .pago-portal .formulario { width: min(100%, 460px); } .pago-portal .formulario button { justify-self: start; }
 .boton.ancho { display: block; text-align: center; margin-top: 14px; } .aviso-cuenta .formulario.en-linea button { padding: 4px 12px; font-size: 13px; }
+/* Campañas */
+.opciones-marca { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.etiqueta-grupo { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.acceso button.ancho { width: 100%; margin-top: 14px; }
+.audiencia { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; margin: 0 0 12px; }
+.audiencia strong { font-size: 22px; }
+.envio-campana { display: grid; gap: 10px; }
+.envio-campana .modos { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.estado-campana { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--fondo); color: var(--texto-suave); }
+.estado-campana.ENVIANDO, .estado-campana.PROGRAMADA { background: var(--primario-suave); color: var(--primario); }
+.estado-campana.ENVIADA { background: #e3f5ea; color: #1d7a45; }
+.estado-campana.CANCELADA { background: #fdecec; color: #b42318; }
+.vista-mensaje { white-space: pre-wrap; background: var(--fondo); border-radius: 8px; padding: 12px 14px; font-size: 14px; margin: 0; }
+.bajas-contacto { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+.bajas-contacto form { display: inline; }

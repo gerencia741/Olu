@@ -144,6 +144,31 @@ test('automatizaciones y sus ejecuciones tampoco cruzan de empresa', async () =>
   assert.equal(cambiadas.count, 0);
 });
 
+test('campañas y sus destinatarios tampoco cruzan de empresa', async () => {
+  const d = await comoEmpresa(B.empresaId, async (tx) => {
+    const canal = await tx.canal.create({
+      data: { empresaId: B.empresaId, tipo: 'PRUEBA', nombre: 'campañas de B', identificador: `camp-b-${sufijo}` },
+    });
+    const campana = await tx.campana.create({ data: { empresaId: B.empresaId, nombre: `campaña de B ${sufijo}`, canalId: canal.id, texto: 'hola' } });
+    return tx.destinatarioCampana.create({
+      data: { empresaId: B.empresaId, campanaId: campana.id, contactoId: B.contactoId, direccion: 'b@prueba.test' },
+    });
+  });
+  const desdeA = await conEmpresa(A, async (tx) => ({
+    campanas: await tx.campana.count({ where: { id: d.campanaId } }),
+    destinatarios: await tx.destinatarioCampana.count({ where: { id: d.id } }),
+  }));
+  assert.deepEqual(desdeA, { campanas: 0, destinatarios: 0 });
+  // Desde A no se puede cancelar la campaña de B ni meterle destinatarios.
+  const cambiadas = await conEmpresa(A, (tx) => tx.campana.updateMany({ where: { id: d.campanaId }, data: { estado: 'CANCELADA' } }));
+  assert.equal(cambiadas.count, 0);
+  await assert.rejects(
+    conEmpresa(A, (tx) =>
+      tx.destinatarioCampana.create({ data: { empresaId: B.empresaId, campanaId: d.campanaId, contactoId: A.contactoId, direccion: 'x@y.z' } }),
+    ),
+  );
+});
+
 test('calendarios, citas, formularios, respuestas y páginas tampoco cruzan de empresa', async () => {
   const slug = `captura-${sufijo}`;
   const deB = await comoEmpresa(B.empresaId, async (tx) => {

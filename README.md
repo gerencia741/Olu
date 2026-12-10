@@ -59,6 +59,7 @@ Una empresa nueva arranca desde una **plantilla por industria**
     src/canales/       WhatsApp Cloud API, correo (SMTP/IMAP) y cifrado de credenciales
     src/app/api/canales/  webhook de WhatsApp y lectura programada del correo
     src/automatizaciones/ reglas (disparadores, pasos, validación) y recetas listas
+    src/campanas/         reglas de campañas: segmento, destinatarios, bajas y métricas
     src/lib/datos/automatizaciones.ts  motor: emitir eventos y correr los pasos
     src/captura/       campos de formulario, bloques de página y antispam
     src/app/f, r, p/   formularios, reservas y páginas públicas (sin sesión)
@@ -99,7 +100,8 @@ npm run dev              # http://localhost:3000
     # Opcionales:
     CRON_SECRET="<16+ caracteres>"          # habilita /api/canales/correo y /api/automatizaciones
     AUTOMATIZACIONES_PROCESO=apagado        # no correr las esperas dentro del servidor
-    AUTOMATIZACIONES_CADA_MS=30000          # cada cuánto revisa las esperas vencidas
+    AUTOMATIZACIONES_CADA_MS=30000          # cada cuánto revisa las esperas vencidas (y envía lotes de campañas)
+    CAMPANAS_LOTE=20                        # mensajes por campaña en cada vuelta (20 cada 30 s = 40 por minuto)
     URL_PUBLICA="https://crm.ejemplo.com"   # URL del webhook de WhatsApp, enlaces de correos y Stripe
     CORREO_SMTP_HOST=... CORREO_REMITENTE=...  # correo del sistema; sin él, en desarrollo se muestra en la consola
     CORREO_PROCESO=apagado                  # no leer los buzones de correo desde el servidor
@@ -126,7 +128,7 @@ prueba de 14 días. Para entrar a la consola, pon tu correo en
 `ADMIN_PLATAFORMA`.
 
 ```bash
-npm test          # campos, fechas, agenda, captura, seguros, PDF, planes y acceso
+npm test          # campos, fechas, agenda, captura, seguros, PDF, planes, acceso y campañas
 npm run test:db   # aislamiento entre empresas (necesita db:servidor)
 ```
 
@@ -218,7 +220,7 @@ Con `AUTOMATIZACIONES_PROCESO=apagado`, `CORREO_PROCESO=apagado` y
 
 | Cada | Llamada |
 |---|---|
-| 1 minuto | `POST /api/automatizaciones` |
+| 1 minuto | `POST /api/automatizaciones` (también envía los lotes de las campañas) |
 | 2–5 minutos | `POST /api/canales/correo` |
 
 ### 7. Respaldos
@@ -299,6 +301,10 @@ Con `AUTOMATIZACIONES_PROCESO=apagado`, `CORREO_PROCESO=apagado` y
    arrancar, chequeo de salud, cabeceras de seguridad, freno de intentos de
    login, recuperar contraseña, confirmar correo y lectura de buzones dentro
    del servidor.
+9. **Campañas masivas** ✓: envíos por correo y WhatsApp (plantillas de Meta
+   con variables) a segmentos de contactos, programados o al instante, por
+   lotes; bajas con un clic o respondiendo BAJA; métricas de envío, entrega,
+   lectura, respuestas y bajas.
 
 ## Conectar canales
 
@@ -310,7 +316,9 @@ En *Configuración → Canales*:
   muestra la URL del webhook y el token de verificación para pegarlos en Meta
   (campo `messages`). Cada aviso se valida con la firma `X-Hub-Signature-256`.
   Regla de Meta: 24 h después del último mensaje del cliente solo se pueden
-  enviar **plantillas aprobadas** (sin variables, por ahora).
+  enviar **plantillas aprobadas**. Las campañas pueden llenar sus variables
+  ({{1}}, {{2}}…) con datos del contacto; los mensajes sueltos y las
+  automatizaciones las mandan sin variables.
 - **Correo**: servidores SMTP e IMAP y la clave (en Gmail o Microsoft 365, una
   clave de aplicación). El buzón se lee con *Revisar correo* o con un cron que
   llame `POST /api/canales/correo` con `Authorization: Bearer <CRON_SECRET>`.
@@ -335,6 +343,39 @@ activarlas corren con cada evento nuevo, no con lo que ya pasó.
   3 niveles, para que no se llamen en círculo.
 - Si un paso falla (un canal desactivado, una etapa borrada) la ejecución
   queda *Falló* con el motivo; desde la página se puede sacar a un contacto.
+
+## Campañas
+
+En *Campañas* (permiso *Crear y enviar campañas masivas*; vienen con los
+planes que incluyen automatizaciones). Las respuestas caen en
+*Conversaciones* como cualquier mensaje.
+
+1. **Borrador**: nombre, canal, mensaje y a quiénes (etiquetas, origen,
+   responsable). Sin filtros llega a todos los contactos que la persona puede
+   ver según su rol. Para correo hay *Enviarme una prueba*.
+2. **Confirmar**: muestra a cuántos llega y por qué quedan fuera los demás
+   (sin correo o teléfono, dados de baja, dirección repetida). Al confirmar se
+   fija la lista de destinatarios; se envía ahora o a la hora programada.
+3. **Envío por lotes**: el mismo proceso de las automatizaciones manda
+   `CAMPANAS_LOTE` mensajes por campaña cada 30 s, para no saturar al
+   proveedor (Gmail y Microsoft 365 limitan los envíos diarios: para volumen,
+   usa un SMTP transaccional). *Detener envío* corta lo que falta.
+4. **Resultados**: enviados, fallidos (con el motivo), respuestas en los 14
+   días siguientes y bajas; en WhatsApp también entregados y leídos.
+
+**WhatsApp** solo deja enviar campañas con una **plantilla aprobada** por Meta
+(categoría marketing o utilidad). Se escribe su nombre, el idioma y qué dato va
+en cada variable (`nombre, empresa` llena {{1}} y {{2}}). Meta cobra cada
+conversación de marketing y puede frenar números con muchas quejas.
+
+**Bajas**: cada correo lleva al final un enlace para dejar de recibir y las
+cabeceras `List-Unsubscribe` (Gmail y Outlook muestran *Cancelar
+suscripción*). Abrir el enlace no da de baja (los antivirus abren todos los
+enlaces): hace falta el botón. Por WhatsApp, quien responde solo *BAJA*,
+*STOP* o *SALIR* queda fuera. La baja es por canal, queda en el historial del
+contacto y desde su ficha se puede revertir si la persona lo pide. Durante la
+prueba gratis una campaña llega como mucho a 100 contactos, y hace falta el
+correo confirmado para enviar.
 
 ## Agenda y captura
 

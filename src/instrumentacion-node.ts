@@ -1,5 +1,6 @@
 // Procesos que corren dentro del servidor mientras esté encendido:
 // - los pasos programados de las automatizaciones (los "esperar 2 días");
+// - los lotes de las campañas masivas;
 // - la lectura de los buzones de correo de las empresas.
 // En un hosting sin proceso permanente (serverless) se apagan con
 // AUTOMATIZACIONES_PROCESO=apagado y CORREO_PROCESO=apagado, y un cron llama
@@ -7,6 +8,7 @@
 
 import { procesarPendientes } from './lib/datos/automatizaciones.ts';
 import { sincronizarCorreo } from './lib/datos/canales.ts';
+import { procesarCampanas } from './lib/datos/campanas.ts';
 
 const marca = globalThis as unknown as {
   procesoAutomatizaciones?: ReturnType<typeof setInterval>;
@@ -17,6 +19,7 @@ if (process.env.AUTOMATIZACIONES_PROCESO !== 'apagado' && !marca.procesoAutomati
   const cadaMs = Number(process.env.AUTOMATIZACIONES_CADA_MS) || 30_000;
   marca.procesoAutomatizaciones = setInterval(() => {
     procesarPendientes().catch((e) => console.error('[automatizaciones]', e));
+    procesarCampanas().catch((e) => console.error('[campanas]', e));
   }, cadaMs);
 }
 

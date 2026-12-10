@@ -186,6 +186,8 @@ export async function activarCanal(ctx: Contexto, id: string, activo: boolean) {
 export async function eliminarCanal(ctx: Contexto, id: string) {
   if (!puede(ctx, 'CONFIGURAR') || !puede(ctx, 'ELIMINAR')) return;
   await enEmpresa(ctx, async (tx) => {
+    // Como sus conversaciones, las campañas del canal se van con él.
+    await tx.campana.deleteMany({ where: { canalId: id } });
     await tx.canal.delete({ where: { id } });
     await auditar(ctx, tx, 'eliminar', 'Canal', id);
   });

@@ -31,7 +31,16 @@ export interface CorreoEntrante {
 
 export async function enviarCorreo(
   cred: CredencialesCorreo,
-  d: { de: string; nombreRemitente: string; para: string; asunto: string; texto: string; enRespuestaA?: string | null },
+  d: {
+    de: string;
+    nombreRemitente: string;
+    para: string;
+    asunto: string;
+    texto: string;
+    enRespuestaA?: string | null;
+    /** Cabeceras extra (p. ej. List-Unsubscribe en las campañas). */
+    cabeceras?: Record<string, string>;
+  },
 ): Promise<string> {
   const transporte = nodemailer.createTransport({
     host: cred.smtpHost,
@@ -46,6 +55,7 @@ export async function enviarCorreo(
     subject: d.asunto,
     text: d.texto,
     ...(d.enRespuestaA ? { inReplyTo: d.enRespuestaA, references: [d.enRespuestaA] } : {}),
+    ...(d.cabeceras ? { headers: d.cabeceras } : {}),
   });
   return r.messageId;
 }

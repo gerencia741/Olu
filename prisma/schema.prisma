@@ -61,6 +61,8 @@ model Empresa {
   documentosPoliza DocumentoPoliza[]
   cobrosComision   CobroComision[]
   suscripcion      Suscripcion?
+  campanas         Campana[]
+  destinatarios    DestinatarioCampana[]
 }
 
 /// Persona que inicia sesion. Es global: una misma persona puede pertenecer a
@@ -110,6 +112,7 @@ model Membresia {
   formularios        Formulario[]
   polizas            Poliza[]
   cobrosRegistrados  CobroComision[]
+  campanas           Campana[]
 
   @@unique([empresaId, usuarioId])
   @@index([usuarioId])
@@ -193,6 +196,10 @@ model Contacto {
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 
+  /// Pidio no recibir campañas por ese canal (enlace de baja o "BAJA" por WhatsApp).
+  bajaCorreoEn   DateTime?
+  bajaWhatsappEn DateTime?
+
   oportunidades  Oportunidad[]
   actividades    Actividad[]
   conversaciones Conversacion[]
@@ -200,6 +207,7 @@ model Contacto {
   citas          Cita[]
   envios         EnvioFormulario[]
   polizas        Poliza[]
+  campanas       DestinatarioCampana[]
 
   @@index([empresaId, propietarioId])
   @@index([empresaId, email])
@@ -384,6 +392,7 @@ model Canal {
   creadoEn DateTime @default(now())
 
   conversaciones Conversacion[]
+  campanas       Campana[]
 
   @@unique([empresaId, tipo, identificador])
 }
@@ -437,6 +446,8 @@ model Mensaje {
   autor   Membresia? @relation(fields: [autorId], references: [id], onDelete: SetNull)
 
   creadoEn DateTime @default(now())
+
+  campana DestinatarioCampana?
 
   @@unique([empresaId, idExterno])
   @@index([conversacionId, creadoEn])
@@ -802,4 +813,74 @@ model TokenAcceso {
   creadoEn  DateTime  @default(now())
 
   @@index([usuarioId, tipo])
+}
+
+/// Envío masivo por un canal a los contactos de un segmento.
+model Campana {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  nombre  String
+  canalId String
+  canal   Canal  @relation(fields: [canalId], references: [id], onDelete: Restrict)
+
+  /// Correo y canal de prueba: asunto y texto con {{variables}}.
+  asunto String?
+  texto  String  @default("")
+  /// WhatsApp: plantilla aprobada en Meta, su idioma y qué va en cada {{1}}, {{2}}...
+  plantilla  String?
+  idioma     String   @default("es")
+  parametros String[]
+
+  /// Filtro de contactos: { etiquetas, origen, responsableId } (src/campanas/reglas.ts).
+  segmento Json @default("{}")
+
+  /// BORRADOR | PROGRAMADA | ENVIANDO | ENVIADA | CANCELADA
+  estado         String    @default("BORRADOR")
+  programadaPara DateTime?
+  iniciadaEn     DateTime?
+  terminadaEn    DateTime?
+  /// Para que dos servidores no tomen el mismo lote.
+  tomadaHasta    DateTime?
+
+  autorId String?
+  autor   Membresia? @relation(fields: [autorId], references: [id], onDelete: SetNull)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  destinatarios DestinatarioCampana[]
+
+  @@index([empresaId, creadoEn])
+  @@index([estado, programadaPara])
+}
+
+/// Un contacto dentro de una campaña. Se fija al confirmar el envío.
+model DestinatarioCampana {
+  id         String   @id @default(cuid())
+  empresaId  String
+  empresa    Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  campanaId  String
+  campana    Campana  @relation(fields: [campanaId], references: [id], onDelete: Cascade)
+  contactoId String
+  contacto   Contacto @relation(fields: [contactoId], references: [id], onDelete: Cascade)
+
+  /// Correo o teléfono al que se envía.
+  direccion String
+  /// PENDIENTE | ENVIADO | FALLIDO | OMITIDO (la entrega y la lectura vienen del mensaje)
+  estado    String    @default("PENDIENTE")
+  motivo    String?
+  enviadoEn DateTime?
+
+  mensajeId      String?  @unique
+  mensaje        Mensaje? @relation(fields: [mensajeId], references: [id], onDelete: SetNull)
+  conversacionId String?
+
+  respondioEn DateTime?
+  bajaEn      DateTime?
+
+  @@unique([campanaId, contactoId])
+  @@index([campanaId, estado])
+  @@index([conversacionId])
 }

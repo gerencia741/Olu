@@ -46,7 +46,7 @@ export default async function ConsolaPlanes() {
               </div>
               <div className="opciones">
                 <label className="opcion">
-                  <input type="checkbox" name="automatizaciones" value="si" defaultChecked={p.automatizaciones} /> Automatizaciones
+                  <input type="checkbox" name="automatizaciones" value="si" defaultChecked={p.automatizaciones} /> Automatizaciones y campañas
                 </label>
                 <label className="opcion">
                   <input type="checkbox" name="modulos" value="si" defaultChecked={p.modulos} /> Módulos por industria

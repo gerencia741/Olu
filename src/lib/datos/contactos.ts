@@ -94,6 +94,8 @@ export async function cargarContacto(ctx: Contexto, id: string) {
         etiquetas: c.etiquetas,
         propietarioId: c.propietarioId,
         creadoEn: c.creadoEn,
+        bajaCorreoEn: c.bajaCorreoEn,
+        bajaWhatsappEn: c.bajaWhatsappEn,
         campos: recortar(c.campos, defs),
       },
       oportunidades: c.oportunidades.map((o) => ({

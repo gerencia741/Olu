@@ -86,7 +86,7 @@ export default async function PaginaSuscripcion({ searchParams }: { searchParams
               <p>{p.descripcion}</p>
               <ul className="incluye">
                 <li>{p.maxUsuarios == null ? 'Usuarios sin tope' : `Hasta ${p.maxUsuarios} usuarios`}</li>
-                <li className={p.automatizaciones ? '' : 'no'}>Automatizaciones</li>
+                <li className={p.automatizaciones ? '' : 'no'}>Automatizaciones y campañas</li>
                 <li className={p.modulos ? '' : 'no'}>Módulos por industria</li>
               </ul>
               <p className="tenue">

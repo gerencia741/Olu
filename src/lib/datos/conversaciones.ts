@@ -21,6 +21,7 @@ import { enviarCorreo, type CredencialesCorreo } from '@/canales/correo.ts';
 import type { Estado } from '@/componentes/Formulario.tsx';
 import type { Evento } from '@/automatizaciones/reglas.ts';
 import { emitir } from './automatizaciones.ts';
+import { esPedidoDeBaja } from '@/campanas/reglas.ts';
 
 export type Filtro = 'abiertas' | 'no-leidas' | 'cerradas';
 
@@ -321,6 +322,8 @@ async function entregar(d: {
   idioma: string;
   enRespuestaA: string | null;
   nombreRemitente: string;
+  parametros?: string[];
+  cabeceras?: Record<string, string>;
 }): Promise<{ idExterno: string; error?: undefined } | { error: string; idExterno?: undefined }> {
   try {
     if (d.tipo === 'PRUEBA') return { idExterno: `prueba-${randomBytes(8).toString('hex')}` };
@@ -329,7 +332,7 @@ async function entregar(d: {
       const cred = descifrar<CredencialesWhatsApp>(d.canal.credenciales);
       return {
         idExterno: d.usarPlantilla
-          ? await enviarPlantilla(cred, d.canal.identificador, d.para, d.plantilla, d.idioma)
+          ? await enviarPlantilla(cred, d.canal.identificador, d.para, d.plantilla, d.idioma, d.parametros)
           : await enviarTexto(cred, d.canal.identificador, d.para, d.cuerpo),
       };
     }
@@ -341,6 +344,7 @@ async function entregar(d: {
         asunto: d.asunto ?? '',
         texto: d.cuerpo,
         enRespuestaA: d.enRespuestaA,
+        cabeceras: d.cabeceras,
       }),
     };
   } catch (e) {
@@ -356,7 +360,17 @@ async function entregar(d: {
 export async function enviarAutomatico(
   empresaId: string,
   d: { contactoId: string; canalId: string; texto: string; asunto: string; plantilla: string; idioma: string },
-): Promise<{ ok: true } | { ok: false; error: string }> {
+  opciones: {
+    /** Campañas de WhatsApp: siempre plantilla, aunque la ventana esté abierta. */
+    siemprePlantilla?: boolean;
+    parametros?: string[];
+    cabeceras?: Record<string, string>;
+    /** Las campañas no reabren conversaciones cerradas ni las suben en la bandeja. */
+    masivo?: boolean;
+    /** Dirección ya elegida (la de la campaña). */
+    direccion?: string;
+  } = {},
+): Promise<{ ok: true; mensajeId: string; conversacionId: string } | { ok: false; error: string; mensajeId?: string; conversacionId?: string }> {
   const previo = await comoEmpresa(empresaId, async (tx) => {
     const [contacto, canal, empresa] = await Promise.all([
       tx.contacto.findUnique({ where: { id: d.contactoId }, select: { id: true, telefono: true, email: true } }),
@@ -372,7 +386,7 @@ export async function enviarAutomatico(
     const tipo = tipoDe(canal.tipo);
     const telefono = soloDigitos(contacto.telefono ?? '');
     const correo = contacto.email ? normalizarCorreo(contacto.email) : '';
-    const direccion = tipo === 'CORREO' ? correo : tipo === 'WHATSAPP' ? telefono : telefono || correo;
+    const direccion = opciones.direccion ?? (tipo === 'CORREO' ? correo : tipo === 'WHATSAPP' ? telefono : telefono || correo);
     if (!direccion) return { error: tipo === 'CORREO' ? 'El contacto no tiene correo.' : 'El contacto no tiene teléfono.' };
 
     let conv = await tx.conversacion.findUnique({
@@ -381,7 +395,8 @@ export async function enviarAutomatico(
     });
     if (conv && conv.contactoId !== contacto.id) return { error: 'Esa dirección es de otro contacto.' };
 
-    const usarPlantilla = tipo === 'WHATSAPP' && !ventanaAbierta(conv?.ultimoEntranteEn ?? null, new Date());
+    const usarPlantilla =
+      tipo === 'WHATSAPP' && (!!opciones.siemprePlantilla || !ventanaAbierta(conv?.ultimoEntranteEn ?? null, new Date()));
     if (usarPlantilla && !d.plantilla) {
       return { error: 'Fuera de la ventana de 24 h de WhatsApp y el paso no tiene plantilla.' };
     }
@@ -400,39 +415,53 @@ export async function enviarAutomatico(
       tipo === 'CORREO'
         ? d.asunto || (anterior?.asunto ? responderA(anterior.asunto) : `Mensaje de ${empresa?.nombre ?? ''}`.trim())
         : null;
+    const parametros = opciones.parametros ?? [];
     const m = await tx.mensaje.create({
       data: {
         empresaId,
         conversacionId: conv.id,
         sentido: 'SALIENTE',
         asunto,
-        cuerpo: usarPlantilla ? `Plantilla «${d.plantilla}» (${d.idioma})` : d.texto,
+        cuerpo: usarPlantilla
+          ? `Plantilla «${d.plantilla}» (${d.idioma})${parametros.length ? `: ${parametros.join(' · ')}` : ''}`
+          : d.texto,
         estado: 'PENDIENTE',
       },
       select: { id: true },
     });
-    await tx.conversacion.update({ where: { id: conv.id }, data: { ultimoMensajeEn: new Date(), cerrada: false } });
+    if (!opciones.masivo) {
+      await tx.conversacion.update({ where: { id: conv.id }, data: { ultimoMensajeEn: new Date(), cerrada: false } });
+    }
     return {
       mensajeId: m.id,
+      conversacionId: conv.id,
       tipo,
       canal,
       para: direccion,
       asunto,
       usarPlantilla,
-      enRespuestaA: anterior?.sentido === 'ENTRANTE' ? anterior.idExterno : null,
+      enRespuestaA: opciones.masivo ? null : anterior?.sentido === 'ENTRANTE' ? anterior.idExterno : null,
       nombreRemitente: empresa?.nombre ?? 'olú',
     };
   });
   if ('error' in previo) return { ok: false, error: previo.error ?? 'No se pudo enviar.' };
 
-  const r = await entregar({ ...previo, cuerpo: d.texto, plantilla: d.plantilla, idioma: d.idioma });
+  const r = await entregar({
+    ...previo,
+    cuerpo: d.texto,
+    plantilla: d.plantilla,
+    idioma: d.idioma,
+    parametros: opciones.parametros,
+    cabeceras: opciones.cabeceras,
+  });
   await comoEmpresa(empresaId, (tx) =>
     tx.mensaje.update({
       where: { id: previo.mensajeId },
       data: r.error ? { estado: 'FALLIDO', error: r.error } : { estado: 'ENVIADO', idExterno: r.idExterno },
     }),
   );
-  return r.error ? { ok: false, error: r.error } : { ok: true };
+  const ids = { mensajeId: previo.mensajeId, conversacionId: previo.conversacionId };
+  return r.error ? { ok: false, error: r.error, ...ids } : { ok: true, ...ids };
 }
 
 /**
@@ -596,6 +625,7 @@ export async function recibirMensaje(empresaId: string, canalId: string, e: Entr
           ...(masReciente ? { ultimoEntranteEn: e.fecha, ultimoMensajeEn: e.fecha } : {}),
         },
       });
+      await anotarRespuestaACampana(tx, empresaId, tipoDe(canal.tipo), conv.id, conv.contactoId, e.texto, e.fecha);
       salen.push({ tipo: 'MENSAJE_RECIBIDO', contactoId: conv.contactoId, canalId, texto: e.texto, primero });
       return salen;
     });
@@ -624,4 +654,39 @@ export async function actualizarEstado(empresaId: string, idExterno: string, est
     if ((ORDEN_ESTADO[estado] ?? 0) <= (ORDEN_ESTADO[m.estado] ?? 0)) return;
     await tx.mensaje.update({ where: { id: m.id }, data: { estado, error } });
   });
+}
+
+const DIAS_RESPUESTA = 14;
+
+/**
+ * Si el mensaje contesta a una campaña reciente, cuenta como respuesta. Si es
+ * solo "BAJA" (o STOP, SALIR...), el contacto deja de recibir campañas por ese canal.
+ */
+async function anotarRespuestaACampana(
+  tx: Tx,
+  empresaId: string,
+  tipo: TipoCanal, conversacionId: string, contactoId: string, texto: string, fecha: Date) {
+  const desde = new Date(fecha.getTime() - DIAS_RESPUESTA * 86_400_000);
+  const d = await tx.destinatarioCampana.findFirst({
+    where: { conversacionId, enviadoEn: { gte: desde, lte: fecha } },
+    orderBy: { enviadoEn: 'desc' },
+    select: { id: true, respondioEn: true, bajaEn: true },
+  });
+  const baja = tipo !== 'PRUEBA' && esPedidoDeBaja(texto);
+  if (d && (!d.respondioEn || (baja && !d.bajaEn))) {
+    await tx.destinatarioCampana.update({
+      where: { id: d.id },
+      data: { respondioEn: d.respondioEn ?? fecha, ...(baja ? { bajaEn: d.bajaEn ?? fecha } : {}) },
+    });
+  }
+  if (baja) {
+    await tx.contacto.update({
+      where: { id: contactoId },
+      data: tipo === 'CORREO' ? { bajaCorreoEn: fecha } : { bajaWhatsappEn: fecha },
+    });
+    await registrarEvento({ empresaId, membresiaId: null }, tx, {
+      contactoId,
+      titulo: `Pidió no recibir campañas por ${tipo === 'CORREO' ? 'correo' : 'WhatsApp'}`,
+    });
+  }
 }

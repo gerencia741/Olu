@@ -40,6 +40,7 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
   if (puede(ctx, 'CONFIGURAR')) {
     enlaces.push({ href: '/captura', texto: 'Captura' }, { href: '/automatizaciones', texto: 'Automatizaciones' });
   }
+  if (puede(ctx, 'CAMPANAS')) enlaces.push({ href: '/campanas', texto: 'Campañas' });
   if (puede(ctx, 'CONFIGURAR') || puede(ctx, 'USUARIOS')) {
     enlaces.push({ href: '/configuracion', texto: 'Configuración' });
   }

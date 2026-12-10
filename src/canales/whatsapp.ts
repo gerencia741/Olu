@@ -141,17 +141,27 @@ export function enviarTexto(cred: CredencialesWhatsApp, phoneNumberId: string, p
   return llamar(cred, phoneNumberId, { to: soloDigitos(para), type: 'text', text: { body: texto, preview_url: true } });
 }
 
-/** Plantilla aprobada en Meta, sin variables. Es lo unico que se puede mandar fuera de la ventana de 24 h. */
+/**
+ * Plantilla aprobada en Meta. Es lo unico que se puede mandar fuera de la
+ * ventana de 24 h. "parametros" llena {{1}}, {{2}}... del cuerpo, en orden.
+ */
 export function enviarPlantilla(
   cred: CredencialesWhatsApp,
   phoneNumberId: string,
   para: string,
   nombre: string,
   idioma: string,
+  parametros: string[] = [],
 ) {
   return llamar(cred, phoneNumberId, {
     to: soloDigitos(para),
     type: 'template',
-    template: { name: nombre, language: { code: idioma } },
+    template: {
+      name: nombre,
+      language: { code: idioma },
+      ...(parametros.length
+        ? { components: [{ type: 'body', parameters: parametros.map((t) => ({ type: 'text', text: t || '-' })) }] }
+        : {}),
+    },
   });
 }

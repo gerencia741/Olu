@@ -15,6 +15,7 @@ import { AgendarCita } from '../../agenda/AgendarCita.tsx';
 import { ListaCitas } from '../../agenda/ListaCitas.tsx';
 import { ESTADOS_POLIZA } from '@/modulos/seguros/reglas.ts';
 import { dineroExacto } from '@/lib/formato.ts';
+import { volverARecibir } from '../../campanas/acciones.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -116,6 +117,32 @@ export default async function FichaContacto({ params }: { params: Promise<{ id: 
           )}
 
           <h2>Conversaciones</h2>
+          {(c.bajaCorreoEn || c.bajaWhatsappEn) && (
+            <div className="bajas-contacto">
+              {c.bajaCorreoEn && (
+                <span>
+                  No recibe campañas por correo (desde {fecha(c.bajaCorreoEn)}).
+                  {puede(ctx, 'CAMPANAS') && (
+                    <form action={volverARecibir.bind(null, c.id, 'CORREO')}>
+                      {' '}
+                      <button type="submit" className="enlace">Volver a enviarle</button>
+                    </form>
+                  )}
+                </span>
+              )}
+              {c.bajaWhatsappEn && (
+                <span>
+                  No recibe campañas por WhatsApp (desde {fecha(c.bajaWhatsappEn)}).
+                  {puede(ctx, 'CAMPANAS') && (
+                    <form action={volverARecibir.bind(null, c.id, 'WHATSAPP')}>
+                      {' '}
+                      <button type="submit" className="enlace">Volver a enviarle</button>
+                    </form>
+                  )}
+                </span>
+              )}
+            </div>
+          )}
           {conversaciones.length > 0 && (
             <ul className="conversaciones-contacto">
               {conversaciones.map((v) => (
