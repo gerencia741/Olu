@@ -148,6 +148,7 @@ export async function guardarContacto(ctx: Contexto, id: string | null, datos: F
         detalle: base.origen ? `Origen: ${base.origen}` : null,
       });
       eventos.push({ tipo: 'CONTACTO_CREADO', contactoId: c.id, origen: base.origen });
+      for (const e of base.etiquetas) eventos.push({ tipo: 'ETIQUETA_AGREGADA', contactoId: c.id, etiqueta: e });
       return { id: c.id };
     }
 
@@ -157,6 +158,9 @@ export async function guardarContacto(ctx: Contexto, id: string | null, datos: F
       where: { id },
       data: { ...base, campos: fusionar(actual.campos, valores, defsEditables) },
     });
+    for (const e of base.etiquetas.filter((x) => !actual.etiquetas.includes(x))) {
+      eventos.push({ tipo: 'ETIQUETA_AGREGADA', contactoId: id, etiqueta: e });
+    }
     if (actual.propietarioId !== propietarioId) {
       const nuevo = asignables.find((r) => r.id === propietarioId)?.nombre ?? '—';
       await registrarEvento(ctx, tx, { contactoId: id, titulo: `Responsable cambiado a ${nuevo}` });

@@ -32,6 +32,8 @@ model Empresa {
   moneda      String   @default("USD")
   /// Zona IANA para fechas y vencimientos (America/Guayaquil, Europe/Madrid...).
   zonaHoraria String   @default("America/Guayaquil")
+  /// Firma de los webhooks que salen de sus automatizaciones (HMAC-SHA256).
+  secretoWebhook String?
   creadoEn    DateTime @default(now())
 
   membresias       Membresia[]
@@ -295,6 +297,8 @@ model Oportunidad {
   estado         String    @default("ABIERTA")
   cierreEstimado DateTime?
   cerradaEn      DateTime?
+  /// Desde cuándo está en su etapa actual (lo mantiene un trigger de la base).
+  enEtapaDesde   DateTime  @default(now())
   motivoPerdida  String?
   campos         Json      @default("{}")
 
@@ -514,6 +518,9 @@ model EjecucionAutomatizacion {
   profundidad Int       @default(0)
   /// Lo que hizo cada paso.
   registro    Json      @default("[]")
+  /// Para disparadores por tiempo: la ocurrencia que la disparó (fecha,
+  /// racha de inactividad...). Evita dispararla dos veces por lo mismo.
+  clave       String?
   error       String?
 
   creadoEn      DateTime @default(now())
@@ -521,6 +528,7 @@ model EjecucionAutomatizacion {
 
   @@index([estado, proximaEn])
   @@index([empresaId, automatizacionId, contactoId])
+  @@index([automatizacionId, contactoId, clave])
 }
 
 /// Un tipo de cita que se reserva desde afuera: "Asesoría de 30 min".

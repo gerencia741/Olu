@@ -488,3 +488,15 @@ td.celda-marca { width: 34px; }
 .mapeo .ejemplo { color: var(--texto-suave); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grupo-duplicado { padding: 12px 14px; border-bottom: 1px solid var(--borde); }
 .grupo-duplicado:last-child { border-bottom: 0; }
+/* Automatizaciones: ramas si / si no */
+.paso.SI { border-left-color: #c77d12; }
+.paso.TERMINAR { border-left-color: #5b6470; }
+.paso.WEBHOOK { border-left-color: #2563a8; }
+.ramas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rama { border: 1px dashed var(--borde); border-radius: 10px; padding: 10px; display: grid; gap: 10px; align-content: start; background: var(--superficie); }
+.rama h4 { margin: 0; font-size: 13px; }
+.rama-si h4 { color: #13804a; }
+.rama-no h4 { color: #b23c17; }
+.rama .pareja, .rama .pareja.tres { grid-template-columns: 1fr; }
+@media (max-width: 900px) { .ramas { grid-template-columns: 1fr; } }
+code.direccion-webhook { display: block; padding: 8px 10px; background: var(--fondo); border: 1px solid var(--borde); border-radius: 8px; font-size: 12px; overflow-wrap: anywhere; user-select: all; }

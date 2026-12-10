@@ -58,7 +58,8 @@ Una empresa nueva arranca desde una **plantilla por industria**
     src/app/           pantallas
     src/canales/       WhatsApp Cloud API, correo (SMTP/IMAP) y cifrado de credenciales
     src/app/api/canales/  webhook de WhatsApp y lectura programada del correo
-    src/automatizaciones/ reglas (disparadores, pasos, validación) y recetas listas
+    src/automatizaciones/ reglas (disparadores, pasos, ramas, validación), recetas y webhooks
+    src/app/api/webhooks/ webhook de entrada de las automatizaciones
     src/campanas/         reglas de campañas: segmento, destinatarios, bajas y métricas
     src/contactos/        filtros de contactos y reglas para importar un CSV
     src/nucleo/csv.ts     leer y escribir CSV (Excel en español, sin fórmulas)
@@ -314,6 +315,12 @@ Con `AUTOMATIZACIONES_PROCESO=apagado`, `CORREO_PROCESO=apagado` y
    guardadas (propias o del equipo) que también sirven como público de una
    campaña; acciones en lote (etiquetar, quitar etiqueta, cambiar responsable,
    eliminar); detectar y fusionar duplicados.
+11. **Automatizaciones avanzadas** ✓: ramas *si / si no* (anidables) con
+   condiciones sobre etiquetas, correo, teléfono, origen, oportunidades y
+   campos propios; paso *Terminar aquí*; disparadores nuevos: *se le pone una
+   etiqueta*, *fecha del contacto* (cumpleaños, renovaciones, cada año o una
+   vez), *días sin actividad*, *oportunidad estancada* y *webhook de entrada*;
+   paso *enviar a otra app* (webhook de salida firmado).
 
 ## Contactos: importar, exportar y listas
 
@@ -381,6 +388,35 @@ activarlas corren con cada evento nuevo, no con lo que ya pasó.
   3 niveles, para que no se llamen en círculo.
 - Si un paso falla (un canal desactivado, una etapa borrada) la ejecución
   queda *Falló* con el motivo; desde la página se puede sacar a un contacto.
+- **Si… / si no**: un paso con dos caminos según una condición (tiene una
+  etiqueta, tiene correo o teléfono, el origen, una oportunidad abierta, no
+  respondió, o un campo propio: igual, distinto, contiene, vacío, mayor,
+  menor). Las ramas se pueden anidar hasta 4 niveles; al terminar una rama
+  sigue el paso de después, salvo que la rama diga *Terminar aquí*. Por
+  dentro, al empezar una ejecución las ramas se aplanan en una lista con
+  saltos hacia adelante (`compilar` en `src/automatizaciones/reglas.ts`), así
+  que lo que ya estaba en curso sigue igual.
+- **Por tiempo**: *fecha del contacto* (un campo de tipo fecha: días antes,
+  el día o días después, a una hora local; cada año o una sola vez), *días sin
+  actividad* (sin mensajes, notas, llamadas ni tareas) y *oportunidad
+  estancada* (días en la misma etapa; la base anota sola desde cuándo está en
+  la etapa). Se revisan cada 10 minutos, dentro del servidor o con el mismo
+  cron. Cada ocurrencia (un cumpleaños de un año, una racha sin actividad, una
+  estancada en una etapa) dispara una sola vez.
+- **Webhook de entrada**: al guardar una automatización con ese disparador
+  aparece una dirección secreta `/api/webhooks/<token>`. Otra app (Zapier,
+  Make, un formulario propio) hace un POST con JSON (`nombre`, `email`,
+  `telefono`, `etiquetas`, `origen` o las claves de los campos propios;
+  también en inglés: `first_name`, `phone`, `tags`…). El contacto se crea, o
+  se completa si ya existe por correo o teléfono, y arranca la automatización.
+  Solo funciona activa; tope de 120 avisos por minuto y 64 KB por aviso.
+- **Webhook de salida** (paso *Enviar a otra app*): POST JSON con los datos
+  del contacto (sin campos sensibles), firmado en la cabecera `X-Olu-Firma`
+  (`sha256=` + HMAC-SHA256 del cuerpo con el secreto de la empresa, visible en
+  el paso). Solo `https://`, sin redirecciones, 10 s de espera y nunca hacia
+  la red interna ni la de la nube (se revisa la IP a la que resuelve). En
+  desarrollo se puede probar contra la propia máquina con
+  `WEBHOOKS_RED_LOCAL=si`.
 
 ## Campañas
 

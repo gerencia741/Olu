@@ -74,7 +74,7 @@ export const RECETAS: Receta[] = [
       unaVezPorContacto: true,
       pasos: [
         { tipo: 'ESPERAR', cantidad: 1, unidad: 'DIAS' },
-        { tipo: 'CONDICION', si: 'NO_RESPONDIO', etiqueta: '' },
+        { tipo: 'CONDICION', si: 'NO_RESPONDIO', etiqueta: '', valor: '', campo: '', operador: 'IGUAL' },
         {
           tipo: 'ENVIAR_MENSAJE',
           canalId,
@@ -84,7 +84,7 @@ export const RECETAS: Receta[] = [
           idioma: 'es',
         },
         { tipo: 'ESPERAR', cantidad: 2, unidad: 'DIAS' },
-        { tipo: 'CONDICION', si: 'NO_RESPONDIO', etiqueta: '' },
+        { tipo: 'CONDICION', si: 'NO_RESPONDIO', etiqueta: '', valor: '', campo: '', operador: 'IGUAL' },
         { tipo: 'CREAR_TAREA', titulo: 'Llamar a {{nombre_completo}}', venceEnDias: 0, asignarA: 'RESPONSABLE' },
       ],
     }),

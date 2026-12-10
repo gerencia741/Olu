@@ -104,6 +104,11 @@ Estas direcciones son públicas: ábrelas en una ventana de incógnito.
 | 8.3 | Crea una desde una receta, actívala y provoca su disparador | Aparece una ejecución "En curso" o "Completada" |
 | 8.4 | Una con "Esperar 1 minuto" | El paso siguiente corre solo después del minuto |
 | 8.5 | Saca a un contacto de una ejecución en curso | Queda detenida |
+| 8.6 | Crea una con disparador *Se le pone una etiqueta* ("prueba") y un paso *Si… / si no* "tiene correo": en *sí* agrega la etiqueta "con-correo"; en *si no*, "sin-correo" y *Terminar aquí*. Actívala y pon "prueba" en lote a un contacto con correo y a uno sin | Cada uno recibe su etiqueta; en la página se ve por qué rama fue |
+| 8.7 | Crea un campo de contacto tipo fecha "Cumpleaños", pon la fecha de hoy a un contacto y una automatización *Llega una fecha del contacto* (el mismo día, hora pasada) | En 10 minutos como mucho arranca con ese contacto, una sola vez |
+| 8.8 | *Una oportunidad lleva días en la misma etapa* con 1 día; deja una oportunidad quieta un día | Arranca con esa oportunidad (puede mover la oportunidad o crear una tarea) |
+| 8.9 | *Llega un aviso de otra app*: guarda, activa, copia la dirección y desde Zapier/Make (o Postman) manda `{"nombre":"Ana","email":"ana@prueba.com"}` | Aparece Ana como contacto y la automatización corre; mandarlo otra vez no la duplica |
+| 8.10 | Paso *Enviar a otra app* con una dirección de webhook.site o de Zapier | Llega el JSON del contacto con la cabecera X-Olu-Firma; una dirección como http://localhost no se acepta |
 
 ## 9. Campañas
 
@@ -163,7 +168,7 @@ consola de plataforma y cobro por suscripción. Falta:
 **Constructores visuales**
 - Sitios y embudos de venta con arrastrar y soltar (hoy las páginas son una plantilla simple).
 - Correos con diseño (bloques, imágenes, botones); hoy son de texto.
-- Automatizaciones en un lienzo con ramas "si / si no" (hoy son una lista de pasos con condiciones que detienen).
+- Automatizaciones en un lienzo visual de arrastrar (hoy las ramas si / si no se arman como lista anidada).
 - Encuestas y cuestionarios de varios pasos.
 
 **Ventas y cobros a clientes**

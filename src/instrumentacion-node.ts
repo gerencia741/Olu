@@ -6,7 +6,7 @@
 // AUTOMATIZACIONES_PROCESO=apagado y CORREO_PROCESO=apagado, y un cron llama
 // /api/automatizaciones y /api/canales/correo con CRON_SECRET.
 
-import { procesarPendientes } from './lib/datos/automatizaciones.ts';
+import { procesarPendientes, revisarDisparadoresDeTiempo } from './lib/datos/automatizaciones.ts';
 import { sincronizarCorreo } from './lib/datos/canales.ts';
 import { procesarCampanas } from './lib/datos/campanas.ts';
 
@@ -19,6 +19,8 @@ if (process.env.AUTOMATIZACIONES_PROCESO !== 'apagado' && !marca.procesoAutomati
   const cadaMs = Number(process.env.AUTOMATIZACIONES_CADA_MS) || 30_000;
   marca.procesoAutomatizaciones = setInterval(() => {
     procesarPendientes().catch((e) => console.error('[automatizaciones]', e));
+    // Fechas, inactividad y oportunidades estancadas: se revisa cada 10 minutos.
+    revisarDisparadoresDeTiempo().catch((e) => console.error('[automatizaciones] tiempo', e));
     procesarCampanas().catch((e) => console.error('[campanas]', e));
   }, cadaMs);
 }

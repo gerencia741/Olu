@@ -159,12 +159,15 @@ export async function importarContactos(ctx: Contexto, p: PedidoImportacion): Pr
           campos: f.campos,
           importacionId: r.importacionId,
         })),
-        select: { id: true, origen: true },
+        select: { id: true, origen: true, etiquetas: true },
       }),
     );
     creados += hechos.length;
     if (r.opciones.automatizaciones) {
-      for (const c of hechos) eventos.push({ tipo: 'CONTACTO_CREADO', contactoId: c.id, origen: c.origen });
+      for (const c of hechos) {
+        eventos.push({ tipo: 'CONTACTO_CREADO', contactoId: c.id, origen: c.origen });
+        for (const e of c.etiquetas) eventos.push({ tipo: 'ETIQUETA_AGREGADA', contactoId: c.id, etiqueta: e });
+      }
     }
   }
 
@@ -198,7 +201,7 @@ export async function importarContactos(ctx: Contexto, p: PedidoImportacion): Pr
   await enEmpresa(ctx, (tx) =>
     tx.importacion.update({ where: { id: r.importacionId }, data: { creados, actualizados } }),
   );
-  if (eventos.length) await emitir(ctx.empresaId, eventos);
+  for (let i = 0; i < eventos.length; i += 200) await emitir(ctx.empresaId, eventos.slice(i, i + 200));
   return { nuevos: creados, actualizar: actualizados, omitidos: r.omitidos, errores: r.errores.slice(0, 200), importacionId: r.importacionId };
 }
 

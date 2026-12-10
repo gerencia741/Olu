@@ -8,6 +8,8 @@ import { escribirCsv } from '@/nucleo/csv.ts';
 import { recortar, type ValorCampo } from '@/nucleo/campos.ts';
 import { soloDigitos } from '@/canales/comun.ts';
 import type { Estado } from '@/componentes/Formulario.tsx';
+import type { Evento } from '@/automatizaciones/reglas.ts';
+import { emitir } from './automatizaciones.ts';
 
 // Listas inteligentes, acciones en lote, exportación y duplicados.
 // Todo pasa por el alcance del rol: nadie ve, cambia ni exporta contactos
@@ -119,7 +121,8 @@ export async function accionEnLote(
   const etiqueta = d.etiqueta.trim().slice(0, 60);
   if ((accion === 'ETIQUETAR' || accion === 'QUITAR_ETIQUETA') && !etiqueta) return { error: 'Escribe la etiqueta.' };
 
-  return enEmpresa(ctx, async (tx) => {
+  const eventos: Evento[] = [];
+  const r = await enEmpresa(ctx, async (tx): Promise<Estado> => {
     const base = await whereContactos(ctx, tx, d.filtro);
     const where = d.todos ? base : { ...(await filtroResponsable(ctx, tx)), id: { in: d.ids.slice(0, TOPE_LOTE) } };
     const elegidos = await tx.contacto.findMany({ where, select: { id: true, etiquetas: true }, take: TOPE_LOTE + 1 });
@@ -131,6 +134,8 @@ export async function accionEnLote(
       const sinElla = elegidos.filter((c) => !c.etiquetas.includes(etiqueta)).map((c) => c.id);
       await tx.$executeRaw`UPDATE "Contacto" SET "etiquetas" = array_append("etiquetas", ${etiqueta}), "actualizadoEn" = now() WHERE id = ANY(${sinElla})`;
       await auditar(ctx, tx, 'LOTE_ETIQUETAR', 'Contacto', '*', `${etiqueta} · ${sinElla.length}`);
+      // Las automatizaciones de "se le pone una etiqueta" corren también en lote.
+      for (const id of sinElla) eventos.push({ tipo: 'ETIQUETA_AGREGADA', contactoId: id, etiqueta });
       return { ok: `Etiqueta «${etiqueta}» agregada a ${sinElla.length} contacto${sinElla.length === 1 ? '' : 's'}.` };
     }
     if (accion === 'QUITAR_ETIQUETA') {
@@ -161,6 +166,8 @@ export async function accionEnLote(
         (conPolizas.size ? ` ${conPolizas.size} con pólizas no se borraron.` : ''),
     };
   });
+  for (let i = 0; i < eventos.length; i += 200) await emitir(ctx.empresaId, eventos.slice(i, i + 200));
+  return r;
 }
 
 // --- Exportar -----------------------------------------------------------------------------
