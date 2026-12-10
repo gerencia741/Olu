@@ -60,6 +60,7 @@ export async function resumenSuscripcion(ctx: Contexto) {
  */
 export async function elegirPlan(ctx: Contexto, codigo: string): Promise<Resultado> {
   if (!puede(ctx, 'FACTURACION')) return { error: 'No tienes permiso para cambiar el plan.' };
+  if (!ctx.correoVerificado) return { error: 'Antes de pagar, confirma tu correo con el enlace que te enviamos.' };
   const s = stripe();
   if (!s) return { error: 'El cobro en línea todavía no está configurado. Escríbenos para activar tu plan.' };
 

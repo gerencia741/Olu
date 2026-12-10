@@ -69,6 +69,9 @@ Una empresa nueva arranca desde una **plantilla por industria**
     src/lib/datos/suscripcion.ts  Stripe: Checkout, portal, webhook y usuarios facturados
     src/lib/datos/plataforma.ts   consola de la plataforma (/plataforma)
     src/app/registro, precios/    alta de empresas y planes públicos
+    src/app/recuperar, verificar/  recuperar contraseña y confirmar correo
+    src/nucleo/entorno.ts  revisión de variables al arrancar (src/instrumentation.ts)
+    src/lib/correo-sistema.ts  correos de la plataforma (no los de cada empresa)
     prisma/            esquema, migraciones (incluida la de RLS) y semilla
     tests/             pruebas sin base; tests/db/ pruebas contra Postgres
 
@@ -97,7 +100,9 @@ npm run dev              # http://localhost:3000
     CRON_SECRET="<16+ caracteres>"          # habilita /api/canales/correo y /api/automatizaciones
     AUTOMATIZACIONES_PROCESO=apagado        # no correr las esperas dentro del servidor
     AUTOMATIZACIONES_CADA_MS=30000          # cada cuánto revisa las esperas vencidas
-    URL_PUBLICA="https://crm.ejemplo.com"   # URL del webhook de WhatsApp y vuelta desde Stripe
+    URL_PUBLICA="https://crm.ejemplo.com"   # URL del webhook de WhatsApp, enlaces de correos y Stripe
+    CORREO_SMTP_HOST=... CORREO_REMITENTE=...  # correo del sistema; sin él, en desarrollo se muestra en la consola
+    CORREO_PROCESO=apagado                  # no leer los buzones de correo desde el servidor
     ADMIN_PLATAFORMA="tu@correo.com"        # quién entra a /plataforma (separados por coma)
     STRIPE_SECRET_KEY="sk_test_..."         # sin ella, el pago en línea queda apagado
     STRIPE_WEBHOOK_SECRET="whsec_..."       # del endpoint /api/stripe/webhook
@@ -121,21 +126,138 @@ prueba de 14 días. Para entrar a la consola, pon tu correo en
 `ADMIN_PLATAFORMA`.
 
 ```bash
-npm test          # campos, fechas, agenda, captura, seguros, PDF y planes
+npm test          # campos, fechas, agenda, captura, seguros, PDF, planes y acceso
 npm run test:db   # aislamiento entre empresas (necesita db:servidor)
 ```
 
-## Pendiente para salir a la nube
+## Poner en la nube
 
-1. **Postgres administrado** (Neon, Supabase, RDS…). El usuario con que se
-   conecta la aplicación debe poder cambiar al rol de la app:
-   `GRANT crm_app TO <usuario_de_la_app>;`
-2. **`SESSION_SECRET`** y **`CIFRADO_SECRET`** reales, fuera del repositorio.
-3. **Respaldos** automáticos de la base, creada en **UTF8**.
-4. **Stripe en vivo** (ver *Venta y cobro*): cuenta a nombre de la entidad en
-   EE. UU., precios creados, webhook apuntando a la URL pública.
-5. **Términos de uso y política de privacidad** enlazados desde /registro y
-   /precios antes de abrir el alta al público.
+olú es una aplicación Node normal (`npm run build` y `npm start`) más una base
+Postgres. Lo más simple es un hosting que deje **un proceso siempre
+encendido** (Railway, Render, Fly.io o un servidor propio): así las
+automatizaciones y la lectura de buzones corren dentro del servidor, sin
+crons. En un hosting sin proceso permanente (Vercel) también funciona, con
+crons (ver el paso 6).
+
+### 1. Base de datos
+
+Postgres administrado, versión 15 o más nueva (Neon, Supabase, RDS, el de
+Railway o Render), creada en **UTF8** y en una región cerca del servidor.
+Activa los **respaldos automáticos** del proveedor con recuperación a un
+momento dado (*point-in-time recovery*) de al menos 7 días.
+
+La migración crea el rol `crm_app` (el que tiene RLS) y le da membresía al
+usuario que corre las migraciones. Si la app se conecta con **otro** usuario,
+dásela a mano: `GRANT crm_app TO <usuario_de_la_app>;`. El chequeo de salud
+avisa si falta (`"rls": false`).
+
+### 2. Servicio de la aplicación
+
+| | |
+|---|---|
+| Node | 22.18 o más nuevo |
+| Instalar y compilar | `npm ci && npm run build` (`postinstall` genera el cliente de Prisma) |
+| Antes de cada versión | `npm run db:desplegar` (aplica las migraciones pendientes) |
+| Arrancar | `npm start` (escucha en `PORT`) |
+| Chequeo de salud | `GET /api/salud` → 200 con `{"ok":true,"base":true,"rls":true}` |
+| Instancias | **una**. Los frenos de intentos de login y el proceso de automatizaciones viven en memoria: con varias instancias, apaga los procesos en todas menos una (`AUTOMATIZACIONES_PROCESO=apagado`, `CORREO_PROCESO=apagado`). |
+
+Si el hosting no tiene un paso "antes de cada versión", usa
+`npm run produccion` como comando de arranque: migra y arranca.
+
+**No corras `npm run db:seed` en producción**: crea empresas y usuarios de
+demostración con una clave conocida.
+
+### 3. Variables de entorno
+
+| Variable | |
+|---|---|
+| `DATABASE_URL` | la de tu Postgres, con `?sslmode=require` si el proveedor lo pide |
+| `SESSION_SECRET` | 32+ caracteres al azar. Cambiarla cierra todas las sesiones. |
+| `CIFRADO_SECRET` | 32 bytes en base64. **Guárdala aparte**: si se pierde, hay que volver a escribir las credenciales de todos los canales. |
+| `URL_PUBLICA` | `https://crm.tudominio.com` |
+| `CORREO_SMTP_HOST`, `CORREO_SMTP_PUERTO`, `CORREO_SMTP_USUARIO`, `CORREO_SMTP_CLAVE`, `CORREO_REMITENTE` | correo del sistema (paso 4) |
+| `ADMIN_PLATAFORMA` | tu correo (y el de quien más administre olú) |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | cuando conectes Stripe (*Venta y cobro*) |
+| `CRON_SECRET` | solo si apagas los procesos internos (paso 6) |
+
+Al arrancar en producción olú revisa estas variables: si falta algo esencial
+(`URL_PUBLICA` con https, los secretos, el correo del sistema, Stripe a
+medias) **no arranca** y deja el motivo en el registro, así el hosting sigue
+sirviendo la versión anterior.
+
+Para generar los secretos:
+
+    node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"   # SESSION_SECRET
+    node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"      # CIFRADO_SECRET
+
+### 4. Dominio y correo del sistema
+
+- Apunta `crm.tudominio.com` al hosting; el certificado HTTPS lo pone el
+  proveedor. olú manda HSTS, así que desde ese momento el dominio solo se
+  abre con https.
+- El correo del sistema (recuperar contraseña, confirmar correo) sale por
+  SMTP de un servicio transaccional: Amazon SES, Postmark, Resend, Brevo…
+  Verifica el dominio en ese servicio y agrega sus registros **SPF y DKIM**
+  (y una política DMARC) en tu DNS; sin eso, los correos caen en spam.
+
+### 5. Tu empresa y tu acceso
+
+1. Entra a `/registro` y crea Financial Freedom con la plantilla *Seguros e
+   inversión*, con el correo que pusiste en `ADMIN_PLATAFORMA`.
+2. Confirma tu correo con el enlace que llega.
+3. En `/plataforma` abre Financial Freedom y ponla en **Cortesía** con el plan
+   Empresa: no paga y no vence.
+4. Invita a tu equipo desde *Configuración → Usuarios*.
+
+### 6. Hosting sin proceso permanente (opcional)
+
+Con `AUTOMATIZACIONES_PROCESO=apagado`, `CORREO_PROCESO=apagado` y
+`CRON_SECRET`, programa dos llamadas con la cabecera
+`Authorization: Bearer <CRON_SECRET>`:
+
+| Cada | Llamada |
+|---|---|
+| 1 minuto | `POST /api/automatizaciones` |
+| 2–5 minutos | `POST /api/canales/correo` |
+
+### 7. Respaldos
+
+- Los automáticos del proveedor son la primera línea. **Prueba una
+  restauración** antes de abrir al público (a una base aparte) y luego una
+  vez al trimestre.
+- Además, una copia propia fuera del proveedor, por ejemplo semanal:
+
+      pg_dump --format=custom --no-owner "$DATABASE_URL" > olu-$(date +%F).dump
+      pg_restore --no-owner --dbname "<otra base vacía>" olu-AAAA-MM-DD.dump
+
+  La copia contiene datos de clientes: guárdala cifrada y con acceso
+  restringido. Las credenciales de canales van cifradas con
+  `CIFRADO_SECRET`, que **no** está en la copia: respáldala por separado.
+
+### 8. Antes de abrir el alta al público
+
+- [ ] `/api/salud` responde `"ok": true`.
+- [ ] Recuperar contraseña y confirmar correo llegan a la bandeja (no a spam).
+- [ ] Stripe en vivo (*Venta y cobro*): cuenta a nombre de la entidad en EE.
+      UU., precios, webhook y portal de clientes.
+- [ ] **Términos de uso y política de privacidad** enlazados desde /registro
+      y /precios.
+- [ ] Un monitor externo (UptimeRobot, Better Stack…) sobre `/api/salud`.
+- [ ] Restauración de respaldo probada.
+
+### Lo que ya trae para producción
+
+- Revisión de variables al arrancar (arriba).
+- Cabeceras de seguridad: HSTS, `nosniff`, `Referrer-Policy`,
+  `Permissions-Policy` y prohibido meter el CRM en un iframe; los
+  formularios, reservas y páginas públicas (`/f`, `/r`, `/p`) sí se pueden
+  incrustar.
+- Freno de intentos de login (8 por correo y 30 por IP cada 15 minutos).
+- Recuperar contraseña con enlaces de un solo uso (vencen en una hora, en la
+  base solo queda su hash) y la misma respuesta exista o no el correo.
+  Cambiar la contraseña cierra las sesiones abiertas en otros equipos.
+- Confirmación de correo al darse de alta; hace falta para pagar.
 
 ## Fases
 
@@ -173,6 +295,10 @@ npm run test:db   # aislamiento entre empresas (necesita db:servidor)
    prueba, tres planes por usuario (Básico, Profesional, Empresa) con topes de
    usuarios y funciones, cobro recurrente con Stripe, página *Plan y pago*,
    bloqueo de cuentas vencidas y consola de la plataforma.
+8. **Lista para la nube** ✓: guía de despliegue, revisión de variables al
+   arrancar, chequeo de salud, cabeceras de seguridad, freno de intentos de
+   login, recuperar contraseña, confirmar correo y lectura de buzones dentro
+   del servidor.
 
 ## Conectar canales
 

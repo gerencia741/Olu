@@ -123,6 +123,9 @@ async function autosDelValle() {
     ]);
   });
   console.log('Autos del Valle: 4 usuarios, 3 vehículos en inventario y 3 contactos de prueba.');
+
+  // Los usuarios de demostración no tienen buzón real: se dan por confirmados.
+  await comoSistema((tx) => tx.usuario.updateMany({ where: { correoVerificadoEn: null }, data: { correoVerificadoEn: new Date() } }));
 }
 
 async function etapasPorNombre(tx: Tx, empresaId: string) {

@@ -62,3 +62,24 @@ export async function comoSistema<T>(trabajo: (tx: Tx) => Promise<T>): Promise<T
 export async function desconectar(): Promise<void> {
   await prisma.$disconnect();
 }
+
+/**
+ * Para el chequeo de salud: la base responde y la app puede cambiar al rol
+ * con RLS (si no, en Postgres administrado falta GRANT crm_app TO <usuario>).
+ */
+export async function revisarBase(): Promise<{ base: boolean; rls: boolean }> {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+  } catch {
+    return { base: false, rls: false };
+  }
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe('SET LOCAL ROLE crm_app');
+      await tx.$queryRaw`SELECT 1`;
+    });
+    return { base: true, rls: true };
+  } catch {
+    return { base: true, rls: false };
+  }
+}

@@ -5,6 +5,7 @@ import { comoSistema } from '@/lib/db.ts';
 import { crearEmpresa } from '@/lib/alta.ts';
 import { crearSesion } from '@/lib/sesion.ts';
 import { revisarEnvio } from '@/lib/datos/publico.ts';
+import { enviarVerificacion } from '@/lib/datos/acceso.ts';
 import { PLANTILLAS } from '@/nucleo/plantillas.ts';
 import { slugDesdeNombre } from '@/plataforma/planes.ts';
 
@@ -61,6 +62,8 @@ export async function registrar(_previo: EstadoRegistro, datos: FormData): Promi
     return { error: 'No se pudo crear la cuenta. Inténtalo otra vez en un momento.' };
   }
 
+  // Si el correo no sale, la cuenta igual queda creada: se puede reenviar desde el panel.
+  await enviarVerificacion(creada.adminUsuarioId).catch((e) => console.error('[registro] verificación', e));
   await crearSesion({ usuarioId: creada.adminUsuarioId, empresaId: creada.empresaId });
   redirect('/?bienvenida=1');
 }

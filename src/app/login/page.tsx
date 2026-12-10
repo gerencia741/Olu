@@ -35,6 +35,9 @@ export default function PaginaLogin() {
           </button>
         </form>
         <p className="pie-acceso">
+          <Link href="/recuperar">¿Olvidaste tu contraseña?</Link>
+        </p>
+        <p className="pie-acceso">
           ¿Tu empresa todavía no usa olú? <Link href="/precios">Pruébalo gratis</Link>
         </p>
       </div>

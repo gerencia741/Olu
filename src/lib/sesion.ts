@@ -21,6 +21,8 @@ function clave(): Uint8Array {
 export interface Sesion {
   usuarioId: string;
   empresaId: string;
+  /** Segundos desde 1970 en que se abrió (para cerrarla si luego cambia la clave). */
+  emitida?: number;
 }
 
 export async function crearSesion(s: Sesion): Promise<void> {
@@ -49,7 +51,7 @@ export async function leerSesion(): Promise<Sesion | null> {
   try {
     const { payload } = await jwtVerify(token, clave());
     if (typeof payload.u !== 'string' || typeof payload.e !== 'string') return null;
-    return { usuarioId: payload.u, empresaId: payload.e };
+    return { usuarioId: payload.u, empresaId: payload.e, emitida: payload.iat };
   } catch {
     return null;
   }

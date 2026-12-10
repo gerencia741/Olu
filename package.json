@@ -13,7 +13,10 @@
     "db:servidor": "node scripts/db-servidor.mjs",
     "db:migrar": "prisma migrate dev",
     "db:seed": "node --env-file=.env prisma/seed.ts",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "postinstall": "prisma generate",
+    "db:desplegar": "prisma migrate deploy",
+    "produccion": "prisma migrate deploy && next start"
   },
   "dependencies": {
     "@prisma/client": "^6.7.0",
@@ -42,5 +45,8 @@
   },
   "prisma": {
     "seed": "node --env-file=.env prisma/seed.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
   }
 }

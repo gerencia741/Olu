@@ -8,6 +8,8 @@ import { plantillaDe } from '@/nucleo/plantillas.ts';
 import { cambiarEmpresa, salir } from '../login/acciones.ts';
 import { Nav, type Enlace } from './nav.tsx';
 import { Logotipo } from '@/componentes/Logo.tsx';
+import { Formulario } from '@/componentes/Formulario.tsx';
+import { reenviarConfirmacion } from './acciones-cuenta.ts';
 
 export default async function LayoutPanel({ children }: { children: React.ReactNode }) {
   // Sin bloquear aquí: la página de suscripción tiene que abrir aunque la
@@ -87,6 +89,12 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
             {aviso}
             {facturacion && <Link href="/suscripcion">{ctx.suscripcion.estado === 'PRUEBA' ? 'Elegir plan' : 'Ver plan y pago'}</Link>}
           </p>
+        )}
+        {!ctx.correoVerificado && (
+          <div className="aviso-cuenta">
+            Confirma que tu correo es tuyo: abre el enlace que te enviamos o pide uno nuevo.
+            <Formulario accion={reenviarConfirmacion} boton="Reenviar enlace" className="formulario en-linea" />
+          </div>
         )}
         {children}
       </main>

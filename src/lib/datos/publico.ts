@@ -44,7 +44,7 @@ export function fichaNueva(): string {
 // 8 envíos cada 10 minutos por IP y formulario: de sobra para una persona.
 const limitador = new Limitador(8, 10 * 60_000);
 
-async function ipDelPedido(): Promise<string> {
+export async function ipDelPedido(): Promise<string> {
   const h = await headers();
   return h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip') || 'sin-ip';
 }

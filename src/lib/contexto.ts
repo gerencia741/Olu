@@ -7,6 +7,7 @@ import { equipoDe } from '@/nucleo/equipo.ts';
 import { esAlcance, esPermiso, permisosDisponibles, type Alcance, type Permiso } from '@/nucleo/permisos.ts';
 import { modulosValidos, type Modulo } from '@/modulos/registro.ts';
 import { estadoEfectivo, type EstadoEfectivo, type ReglasPlan } from '@/plataforma/planes.ts';
+import { sesionAnteriorAlCambio } from '@/nucleo/tokens.ts';
 
 /** Quien hace el pedido, en que empresa y con que permisos. */
 export interface Contexto {
@@ -14,6 +15,8 @@ export interface Contexto {
   empresaId: string;
   membresiaId: string;
   nombre: string;
+  /** Confirmó su correo con el enlace que se le envió al alta. */
+  correoVerificado: boolean;
   empresa: { nombre: string; moneda: string; industria: string; zonaHoraria: string; modulos: Modulo[] };
   rol: { nombre: string; alcance: Alcance; permisos: Permiso[] };
   /** Plan contratado y si hoy se puede usar el CRM. */
@@ -34,7 +37,7 @@ export const cargarContexto = cache(async (): Promise<Contexto> => {
       where: { usuarioId: sesion.usuarioId, empresaId: sesion.empresaId, activo: true },
       select: {
         id: true,
-        usuario: { select: { nombre: true, activo: true } },
+        usuario: { select: { nombre: true, activo: true, correoVerificadoEn: true, claveCambiadaEn: true } },
         rol: { select: { nombre: true, alcance: true, permisos: true } },
         empresa: {
           select: {
@@ -47,6 +50,8 @@ export const cargarContexto = cache(async (): Promise<Contexto> => {
   );
   // Membresia desactivada o borrada: la sesion deja de valer.
   if (!m || !m.usuario.activo) redirect('/login?salir=1');
+  // Cambió la clave después de abrir esta sesión: hay que volver a entrar.
+  if (sesionAnteriorAlCambio(sesion.emitida, m.usuario.claveCambiadaEn)) redirect('/login?salir=1');
   const s = m.empresa.suscripcion;
   const suscripcion = {
     ...estadoEfectivo(
@@ -66,6 +71,7 @@ export const cargarContexto = cache(async (): Promise<Contexto> => {
     empresaId: sesion.empresaId,
     membresiaId: m.id,
     nombre: m.usuario.nombre,
+    correoVerificado: !!m.usuario.correoVerificadoEn,
     empresa: { nombre: m.empresa.nombre, moneda: m.empresa.moneda, industria: m.empresa.industria, zonaHoraria: m.empresa.zonaHoraria, modulos },
     rol: {
       nombre: m.rol.nombre,

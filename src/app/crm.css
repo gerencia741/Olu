@@ -444,3 +444,4 @@ ul.modulos li p { margin: 6px 0 0 26px; }
 .planes-consola h2 { margin-top: 0; }
 .bienvenida { margin: 0 0 18px; display: grid; gap: 6px; } .bienvenida p { margin: 0; }
 .pago-portal { display: grid; gap: 8px; justify-items: start; margin: 0 0 18px; } .pago-portal p { margin: 0; } .pago-portal .formulario { width: min(100%, 460px); } .pago-portal .formulario button { justify-self: start; }
+.boton.ancho { display: block; text-align: center; margin-top: 14px; } .aviso-cuenta .formulario.en-linea button { padding: 4px 12px; font-size: 13px; }

@@ -265,6 +265,21 @@ test('cada empresa ve solo su suscripción y no puede cambiarla', async () => {
   assert.equal((await comoSistema((tx) => tx.suscripcion.findUniqueOrThrow({ where: { empresaId: A.empresaId } }))).estado, 'PRUEBA');
 });
 
+test('los enlaces de recuperar clave y confirmar correo no los ve la aplicación', async () => {
+  await comoSistema((tx) =>
+    tx.tokenAcceso.create({
+      data: { usuarioId: A.usuarioId, tipo: 'CLAVE', hash: `prueba-${sufijo}`, venceEn: new Date(Date.now() + 60_000) },
+    }),
+  );
+  await assert.rejects(conEmpresa(A, (tx) => tx.tokenAcceso.count()), /permission denied/);
+  // Sí ve si su correo está confirmado (para el aviso), pero no el hash de la clave.
+  const yo = await conEmpresa(A, (tx) =>
+    tx.usuario.findUnique({ where: { id: A.usuarioId }, select: { correoVerificadoEn: true, claveCambiadaEn: true } }),
+  );
+  assert.ok(yo);
+  await assert.rejects(conEmpresa(A, (tx) => tx.usuario.findUnique({ where: { id: A.usuarioId }, select: { passwordHash: true } })), /permission denied/);
+});
+
 test('la aplicacion nunca puede leer las claves de los usuarios', async () => {
   await assert.rejects(
     conEmpresa(A, (tx) => tx.usuario.findUnique({ where: { id: A.usuarioId }, select: { passwordHash: true } })),

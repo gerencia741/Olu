@@ -72,8 +72,13 @@ model Usuario {
   passwordHash String
   activo       Boolean  @default(true)
   creadoEn     DateTime @default(now())
+  /// Cuándo confirmó que el correo es suyo (enlace enviado al alta).
+  correoVerificadoEn DateTime?
+  /// Las sesiones abiertas antes de esto dejan de valer.
+  claveCambiadaEn    DateTime?
 
   membresias Membresia[]
+  tokens     TokenAcceso[]
 }
 
 /// Un usuario dentro de una empresa, con su rol y su supervisor.
@@ -781,4 +786,20 @@ model EventoStripe {
   id         String   @id
   tipo       String
   recibidoEn DateTime @default(now())
+}
+
+/// Enlaces de un solo uso que se mandan por correo: recuperar la clave y
+/// confirmar el correo. Solo se guarda el hash; el enlace va en el correo.
+model TokenAcceso {
+  id        String    @id @default(cuid())
+  usuarioId String
+  usuario   Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  /// CLAVE | VERIFICAR
+  tipo      String
+  hash      String    @unique
+  venceEn   DateTime
+  usadoEn   DateTime?
+  creadoEn  DateTime  @default(now())
+
+  @@index([usuarioId, tipo])
 }

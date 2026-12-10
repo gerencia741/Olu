@@ -1,15 +1,35 @@
-// Proceso que ejecuta los pasos programados de las automatizaciones (los
-// "esperar 2 días"). En un servidor sin proceso permanente (serverless),
-// apágalo con AUTOMATIZACIONES_PROCESO=apagado y llama /api/automatizaciones
-// con un cron.
+// Procesos que corren dentro del servidor mientras esté encendido:
+// - los pasos programados de las automatizaciones (los "esperar 2 días");
+// - la lectura de los buzones de correo de las empresas.
+// En un hosting sin proceso permanente (serverless) se apagan con
+// AUTOMATIZACIONES_PROCESO=apagado y CORREO_PROCESO=apagado, y un cron llama
+// /api/automatizaciones y /api/canales/correo con CRON_SECRET.
 
 import { procesarPendientes } from './lib/datos/automatizaciones.ts';
+import { sincronizarCorreo } from './lib/datos/canales.ts';
 
-const marca = globalThis as unknown as { procesoAutomatizaciones?: ReturnType<typeof setInterval> };
+const marca = globalThis as unknown as {
+  procesoAutomatizaciones?: ReturnType<typeof setInterval>;
+  procesoCorreo?: ReturnType<typeof setInterval>;
+};
 
 if (process.env.AUTOMATIZACIONES_PROCESO !== 'apagado' && !marca.procesoAutomatizaciones) {
   const cadaMs = Number(process.env.AUTOMATIZACIONES_CADA_MS) || 30_000;
   marca.procesoAutomatizaciones = setInterval(() => {
     procesarPendientes().catch((e) => console.error('[automatizaciones]', e));
+  }, cadaMs);
+}
+
+if (process.env.CORREO_PROCESO !== 'apagado' && !marca.procesoCorreo) {
+  const cadaMs = Number(process.env.CORREO_CADA_MS) || 120_000;
+  let leyendo = false;
+  marca.procesoCorreo = setInterval(() => {
+    if (leyendo) return; // un buzón lento no debe encimar dos lecturas
+    leyendo = true;
+    sincronizarCorreo()
+      .catch((e) => console.error('[correo]', e))
+      .finally(() => {
+        leyendo = false;
+      });
   }, cadaMs);
 }
