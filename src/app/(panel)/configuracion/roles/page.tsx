@@ -1,12 +1,12 @@
 import { exigirPermiso } from '@/lib/contexto.ts';
 import { listarRoles } from '@/lib/datos/configuracion.ts';
 import { Formulario } from '@/componentes/Formulario.tsx';
-import { ALCANCES, PERMISOS } from '@/nucleo/permisos.ts';
+import { ALCANCES, PERMISOS, permisosDisponibles, type Permiso } from '@/nucleo/permisos.ts';
 import { guardarRol } from '../acciones.ts';
 
 export const dynamic = 'force-dynamic';
 
-function CamposRol({ r }: { r?: { id: string; nombre: string; alcance: string; permisos: string[] } }) {
+function CamposRol({ r, disponibles }: { r?: { id: string; nombre: string; alcance: string; permisos: string[] }; disponibles: Permiso[] }) {
   const p = `rol-${r?.id ?? 'nuevo'}`;
   return (
     <>
@@ -28,7 +28,7 @@ function CamposRol({ r }: { r?: { id: string; nombre: string; alcance: string; p
       </div>
       <fieldset className="lineas">
         <legend>Permisos</legend>
-        {Object.entries(PERMISOS).map(([k, v]) => (
+        {disponibles.map((k) => [k, PERMISOS[k]] as const).map(([k, v]) => (
           <label key={k} className="opcion bloque">
             <input type="checkbox" name="permisos" value={k} defaultChecked={r?.permisos.includes(k)} /> {v}
           </label>
@@ -41,6 +41,7 @@ function CamposRol({ r }: { r?: { id: string; nombre: string; alcance: string; p
 export default async function ConfigRoles() {
   const ctx = await exigirPermiso('CONFIGURAR');
   const roles = await listarRoles(ctx);
+  const disponibles = permisosDisponibles(ctx.empresa.modulos);
 
   return (
     <>
@@ -64,14 +65,14 @@ export default async function ConfigRoles() {
                     </summary>
                     <div style={{ padding: '12px 0' }}>
                       <Formulario accion={guardarRol.bind(null, r.id)}>
-                        <CamposRol r={r} />
+                        <CamposRol r={r} disponibles={disponibles} />
                       </Formulario>
                     </div>
                   </details>
                 </td>
                 <td>{ALCANCES[r.alcance as keyof typeof ALCANCES] ?? r.alcance}</td>
                 <td className="tenue">
-                  {r.permisos.length ? r.permisos.map((p) => PERMISOS[p as keyof typeof PERMISOS]?.split(':')[0] ?? p).join(' · ') : 'Ninguno'}
+                  {r.permisos.filter((p) => disponibles.includes(p as Permiso)).map((p) => PERMISOS[p as Permiso].split(':')[0]).join(' · ') || 'Ninguno'}
                 </td>
                 <td className="num">{r.personas}</td>
               </tr>
@@ -82,7 +83,7 @@ export default async function ConfigRoles() {
 
       <h2>Nuevo rol</h2>
       <Formulario accion={guardarRol.bind(null, null)} boton="Crear rol" limpiarAlGuardar>
-        <CamposRol />
+        <CamposRol disponibles={disponibles} />
       </Formulario>
     </>
   );

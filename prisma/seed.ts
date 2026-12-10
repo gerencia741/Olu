@@ -14,6 +14,7 @@ import { comoSistema, desconectar, type Tx } from '../src/lib/db.ts';
 import { agregarMiembro, crearEmpresa } from '../src/lib/alta.ts';
 import { AUTOS, SEGUROS } from '../src/nucleo/plantillas.ts';
 import { CATALOGO } from '../src/modulos/seguros/catalogo-productos.ts';
+import { demoSeguros } from './demo-seguros.ts';
 
 const CLAVE = 'Cambiar123*';
 const persona = (email: string, nombre: string) => ({ email, nombre, password: CLAVE });
@@ -51,11 +52,8 @@ async function financialFreedom() {
           nombre: p.nombre,
           sku: p.codigo,
           categoria: p.modalidad === 'APORTE_UNICO' ? 'Aporte único' : 'Prima periódica',
-          campos: {
-            aseguradora: 'Investors Trust',
-            modalidad: p.modalidad === 'APORTE_UNICO' ? 'Aporte único' : 'Prima periódica',
-            ...(p.plazoAnios ? { plazo_en_anios: p.plazoAnios } : {}),
-          },
+          // Modalidad, plazo y comisión van en la tabla de comisión (demo-seguros.ts).
+          campos: { aseguradora: 'Investors Trust' },
         },
       });
     }
@@ -75,8 +73,9 @@ async function financialFreedom() {
           campos: { prima: 25000, frecuencia_de_pago: 'Única', comision_esperada: 1250 } } },
       { nombres: 'Pedro', apellidos: 'Villacís', email: 'pedro.v@ejemplo.com', propietario: a2.id },
     ]);
+    await demoSeguros(tx, e);
   });
-  console.log('Financial Freedom: 4 usuarios, catálogo de Investors y 4 contactos de prueba.');
+  console.log('Financial Freedom: 4 usuarios, catálogo de Investors con comisiones, 4 contactos y 3 pólizas de prueba.');
 }
 
 async function autosDelValle() {

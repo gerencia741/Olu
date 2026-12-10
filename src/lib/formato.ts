@@ -12,3 +12,13 @@ export const ETIQUETA_ESTADO: Record<string, string> = {
   GANADA: 'Ganada',
   PERDIDA: 'Perdida',
 };
+
+/** Con centavos: comisiones y depósitos tienen que cuadrar al centavo. */
+export function dineroExacto(monto: number, moneda = 'USD'): string {
+  return new Intl.NumberFormat('es-EC', { style: 'currency', currency: moneda, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(monto);
+}
+
+/** 0.0675 → "6,75 %". */
+export function porcentaje(fraccion: number): string {
+  return new Intl.NumberFormat('es-EC', { style: 'percent', maximumFractionDigits: 2 }).format(fraccion);
+}

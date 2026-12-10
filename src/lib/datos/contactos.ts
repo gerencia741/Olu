@@ -7,6 +7,7 @@ import { conversacionesDeContacto } from './conversaciones.ts';
 import { canalesActivos } from './canales.ts';
 import { emitir } from './automatizaciones.ts';
 import { citasDeContacto } from './agenda.ts';
+import { polizasDeContacto } from './polizas.ts';
 import type { Evento } from '@/automatizaciones/reglas.ts';
 
 export interface FilaContacto {
@@ -81,6 +82,7 @@ export async function cargarContacto(ctx: Contexto, id: string) {
       actividades: await historial(ctx, tx, { contactoId: id }),
       conversaciones: await conversacionesDeContacto(tx, id),
       citas: await citasDeContacto(tx, id),
+      polizas: await polizasDeContacto(ctx, tx, id),
       canales: await canalesActivos(tx),
       contacto: {
         id: c.id,
@@ -173,6 +175,8 @@ export async function eliminarContacto(ctx: Contexto, id: string): Promise<boole
   return enEmpresa(ctx, async (tx) => {
     const c = await tx.contacto.findUnique({ where: { id } });
     if (!c || !(await alcanzaA(ctx, tx, c.propietarioId))) return false;
+    // Las pólizas son registro contable: un cliente con pólizas no se borra.
+    if (await tx.poliza.count({ where: { contactoId: id } })) return false;
     await tx.contacto.delete({ where: { id } });
     await auditar(ctx, tx, 'CONTACTO_ELIMINADO', 'Contacto', id, `${c.nombres} ${c.apellidos}`.trim());
     return true;

@@ -16,7 +16,7 @@ export async function guardar(id: string | null, _previo: Estado, datos: FormDat
 
 export async function eliminar(id: string): Promise<void> {
   const ctx = await exigirContexto();
-  await eliminarContacto(ctx, id);
+  if (!(await eliminarContacto(ctx, id))) redirect(`/contactos/`);
   revalidatePath('/contactos');
   redirect('/contactos');
 }

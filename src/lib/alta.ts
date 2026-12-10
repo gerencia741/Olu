@@ -6,6 +6,8 @@ import bcrypt from 'bcryptjs';
 import { comoSistema, type Tx } from './db.ts';
 import { claveDesdeEtiqueta } from '../nucleo/campos.ts';
 import type { Plantilla } from '../nucleo/plantillas.ts';
+import { permisosDisponibles } from '../nucleo/permisos.ts';
+import { modulosValidos } from '../modulos/registro.ts';
 
 export interface NuevaEmpresa {
   nombre: string;
@@ -25,7 +27,13 @@ export interface EmpresaCreada {
 export async function crearEmpresa(d: NuevaEmpresa): Promise<EmpresaCreada> {
   return comoSistema(async (tx) => {
     const empresa = await tx.empresa.create({
-      data: { nombre: d.nombre, slug: d.slug, industria: d.plantilla.industria, moneda: d.moneda ?? 'USD' },
+      data: {
+        nombre: d.nombre,
+        slug: d.slug,
+        industria: d.plantilla.industria,
+        moneda: d.moneda ?? 'USD',
+        modulos: modulosValidos(d.plantilla.modulos ?? []),
+      },
     });
     const roles = await aplicarPlantilla(tx, empresa.id, d.plantilla);
     const rolAdmin = d.plantilla.roles.find((r) => r.esAdmin) ?? d.plantilla.roles[0];
@@ -35,10 +43,12 @@ export async function crearEmpresa(d: NuevaEmpresa): Promise<EmpresaCreada> {
 }
 
 export async function aplicarPlantilla(tx: Tx, empresaId: string, p: Plantilla): Promise<Record<string, string>> {
+  const disponibles = permisosDisponibles(p.modulos ?? []);
   const roles: Record<string, string> = {};
   for (const r of p.roles) {
     const rol = await tx.rol.create({
-      data: { empresaId, nombre: r.nombre, alcance: r.alcance, permisos: r.permisos },
+      // Un permiso de un módulo apagado no se reparte.
+      data: { empresaId, nombre: r.nombre, alcance: r.alcance, permisos: r.permisos.filter((x) => disponibles.includes(x)) },
     });
     roles[r.nombre] = rol.id;
   }

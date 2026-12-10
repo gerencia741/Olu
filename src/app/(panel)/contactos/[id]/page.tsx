@@ -13,6 +13,8 @@ import { iniciar } from '../../conversaciones/acciones.ts';
 import { haceCuanto } from '@/nucleo/fechas.ts';
 import { AgendarCita } from '../../agenda/AgendarCita.tsx';
 import { ListaCitas } from '../../agenda/ListaCitas.tsx';
+import { ESTADOS_POLIZA } from '@/modulos/seguros/reglas.ts';
+import { dineroExacto } from '@/lib/formato.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +23,7 @@ export default async function FichaContacto({ params }: { params: Promise<{ id: 
   const ctx = await exigirContexto();
   const datos = await cargarContacto(ctx, id);
   if (!datos) notFound();
-  const { contacto: c, oportunidades, defs, responsables, actividades, conversaciones, canales, citas } = datos;
+  const { contacto: c, oportunidades, defs, responsables, actividades, conversaciones, canales, citas, polizas } = datos;
   const ahora = new Date();
   const proximas = citas.filter((x) => x.fin >= ahora).reverse();
   const pasadas = citas.filter((x) => x.fin < ahora);
@@ -43,7 +45,9 @@ export default async function FichaContacto({ params }: { params: Promise<{ id: 
         <section>
           <h2 style={{ marginTop: 0 }}>Datos</h2>
           <FormularioContacto id={c.id} defs={defs} responsables={responsables} miMembresia={ctx.membresiaId} contacto={c} />
-          {puede(ctx, 'ELIMINAR') && (
+          {puede(ctx, 'ELIMINAR') && polizas?.length ? (
+            <p className="tenue" style={{ marginTop: 28 }}>Tiene pólizas registradas: no se puede eliminar.</p>
+          ) : puede(ctx, 'ELIMINAR') && (
             <form action={eliminar.bind(null, c.id)} style={{ marginTop: 28 }}>
               <button type="submit" className="peligro">Eliminar contacto y sus oportunidades</button>
             </form>
@@ -76,6 +80,40 @@ export default async function FichaContacto({ params }: { params: Promise<{ id: 
               </table>
             )}
           </div>
+
+          {polizas && (
+            <>
+              <h2>Pólizas</h2>
+              <div className="panel">
+                {polizas.length === 0 ? (
+                  <p className="vacio">Sin pólizas emitidas.</p>
+                ) : (
+                  <table>
+                    <tbody>
+                      {polizas.map((p) => (
+                        <tr key={p.id} className={p.estado === 'VIGENTE' ? undefined : 'inactivo'}>
+                          <td>
+                            <Link href={`/polizas/${p.id}`}>{p.numero}</Link>
+                            <div className="tenue">{p.producto} · {fecha(p.fechaEmision)}</div>
+                          </td>
+                          <td>
+                            <span className={`etiqueta estado-poliza-${p.estado}`}>{ESTADOS_POLIZA[p.estado as keyof typeof ESTADOS_POLIZA] ?? p.estado}</span>
+                          </td>
+                          <td className="num">
+                            {dineroExacto(p.prima, ctx.empresa.moneda)}
+                            <div className="tenue">{p.frecuencia}</div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+              <p>
+                <Link href={`/polizas/nueva?contacto=${c.id}`}>+ Registrar póliza</Link>
+              </p>
+            </>
+          )}
 
           <h2>Conversaciones</h2>
           {conversaciones.length > 0 && (

@@ -190,6 +190,52 @@ test('calendarios, citas, formularios, respuestas y páginas tampoco cruzan de e
   assert.equal(propio.slug, slug);
 });
 
+test('pólizas, tablas de comisión, PDFs y depósitos tampoco cruzan de empresa', async () => {
+  const deB = await comoEmpresa(B.empresaId, async (tx) => {
+    const producto = await tx.producto.create({ data: { empresaId: B.empresaId, nombre: `Plan de B ${sufijo}` } });
+    const tabla = await tx.productoSeguro.create({
+      data: { empresaId: B.empresaId, productoId: producto.id, modalidad: 'PRIMA_PERIODICA', plazoAnios: 10, factores: [0.5] },
+    });
+    const poliza = await tx.poliza.create({
+      data: {
+        empresaId: B.empresaId, numero: `B-${sufijo}`, contactoId: B.contactoId, productoId: producto.id,
+        prima: 100, frecuencia: 'MENSUAL', fechaEmision: new Date('2026-01-01T00:00:00Z'),
+        modalidad: 'PRIMA_PERIODICA', plazoAnios: 10, factores: [0.5],
+      },
+    });
+    const pdf = await tx.documentoPoliza.create({
+      data: { empresaId: B.empresaId, polizaId: poliza.id, nombre: 'b.pdf', tamano: 5, contenido: new Uint8Array(Buffer.from('%PDF-')) },
+    });
+    const cobro = await tx.cobroComision.create({
+      data: { empresaId: B.empresaId, polizaId: poliza.id, fecha: new Date('2026-02-01T00:00:00Z'), monto: 50 },
+    });
+    return { tabla: tabla.id, poliza: poliza.id, pdf: pdf.id, cobro: cobro.id };
+  });
+
+  const vistos = await conEmpresa(A, async (tx) => ({
+    tablas: await tx.productoSeguro.count({ where: { id: deB.tabla } }),
+    polizas: await tx.poliza.count({ where: { id: deB.poliza } }),
+    pdfs: await tx.documentoPoliza.count({ where: { id: deB.pdf } }),
+    cobros: await tx.cobroComision.count({ where: { id: deB.cobro } }),
+  }));
+  assert.deepEqual(vistos, { tablas: 0, polizas: 0, pdfs: 0, cobros: 0 });
+
+  // Desde A no se puede dar de baja la póliza de B, ni cambiar su tabla, ni borrar sus depósitos.
+  const cambios = await conEmpresa(A, async (tx) => ({
+    polizas: (await tx.poliza.updateMany({ where: { id: deB.poliza }, data: { estado: 'CAIDA' } })).count,
+    tablas: (await tx.productoSeguro.updateMany({ where: { id: deB.tabla }, data: { factores: [0.99] } })).count,
+    cobros: (await tx.cobroComision.deleteMany({ where: { id: deB.cobro } })).count,
+  }));
+  assert.deepEqual(cambios, { polizas: 0, tablas: 0, cobros: 0 });
+
+  // Y no se puede registrar un depósito a nombre de B.
+  await assert.rejects(
+    conEmpresa(A, (tx) =>
+      tx.cobroComision.create({ data: { empresaId: B.empresaId, polizaId: deB.poliza, fecha: new Date(), monto: 1 } }),
+    ),
+  );
+});
+
 test('la aplicacion nunca puede leer las claves de los usuarios', async () => {
   await assert.rejects(
     conEmpresa(A, (tx) => tx.usuario.findUnique({ where: { id: A.usuarioId }, select: { passwordHash: true } })),

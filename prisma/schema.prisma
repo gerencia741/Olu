@@ -27,6 +27,8 @@ model Empresa {
   slug        String   @unique
   /// Plantilla con la que arranco: SEGUROS, AUTOS, GENERICA...
   industria   String
+  /// Modulos por industria encendidos (ver src/modulos/registro.ts): SEGUROS...
+  modulos     String[] @default([])
   moneda      String   @default("USD")
   /// Zona IANA para fechas y vencimientos (America/Guayaquil, Europe/Madrid...).
   zonaHoraria String   @default("America/Guayaquil")
@@ -54,6 +56,10 @@ model Empresa {
   formularios      Formulario[]
   envios           EnvioFormulario[]
   paginas          Pagina[]
+  productosSeguro  ProductoSeguro[]
+  polizas          Poliza[]
+  documentosPoliza DocumentoPoliza[]
+  cobrosComision   CobroComision[]
 }
 
 /// Persona que inicia sesion. Es global: una misma persona puede pertenecer a
@@ -90,12 +96,14 @@ model Membresia {
   contactos          Contacto[]
   oportunidades      Oportunidad[]
   auditoria          Auditoria[]
-  tareasAsignadas    Actividad[]   @relation("Asignado")
-  actividadesCreadas Actividad[]   @relation("Autor")
+  tareasAsignadas    Actividad[]     @relation("Asignado")
+  actividadesCreadas Actividad[]     @relation("Autor")
   canalesResponsable Canal[]
   mensajesEnviados   Mensaje[]
   citas              Cita[]
   formularios        Formulario[]
+  polizas            Poliza[]
+  cobrosRegistrados  CobroComision[]
 
   @@unique([empresaId, usuarioId])
   @@index([usuarioId])
@@ -185,6 +193,7 @@ model Contacto {
   ejecuciones    EjecucionAutomatizacion[]
   citas          Cita[]
   envios         EnvioFormulario[]
+  polizas        Poliza[]
 
   @@index([empresaId, propietarioId])
   @@index([empresaId, email])
@@ -205,7 +214,9 @@ model Producto {
   campos      Json     @default("{}")
   creadoEn    DateTime @default(now())
 
-  lineas OportunidadProducto[]
+  lineas  OportunidadProducto[]
+  seguro  ProductoSeguro?
+  polizas Poliza[]
 
   @@index([empresaId])
 }
@@ -269,6 +280,7 @@ model Oportunidad {
 
   lineas      OportunidadProducto[]
   actividades Actividad[]
+  polizas     Poliza[]
 
   @@index([empresaId, embudoId, etapaId])
   @@index([empresaId, propietarioId])
@@ -608,4 +620,110 @@ model Pagina {
   actualizadoEn DateTime @updatedAt
 
   @@unique([empresaId, slug])
+}
+
+// --- Módulo de seguros: pólizas, comisiones y cartera ------------------------
+
+/// Tabla de comisión de un producto del catálogo. Solo existe en empresas con
+/// el módulo SEGUROS.
+model ProductoSeguro {
+  id         String   @id @default(cuid())
+  empresaId  String
+  empresa    Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  productoId String   @unique
+  producto   Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+
+  /// Código con que la aseguradora lo imprime (EVO_20, PLATS...). Sirve para
+  /// verificar el PDF de emisión.
+  codigo     String?
+  /// PRIMA_PERIODICA | APORTE_UNICO
+  modalidad  String  @default("PRIMA_PERIODICA")
+  /// Años que aporta el cliente. null en aporte único.
+  plazoAnios Int?
+  /// Factor de comisión por año de póliza, en fracción: [0.65, 0.0675, ...].
+  factores   Json    @default("[]")
+
+  actualizadoEn DateTime @updatedAt
+
+  @@index([empresaId])
+}
+
+model Poliza {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  numero        String
+  contactoId    String
+  contacto      Contacto     @relation(fields: [contactoId], references: [id], onDelete: Restrict)
+  oportunidadId String?
+  oportunidad   Oportunidad? @relation(fields: [oportunidadId], references: [id], onDelete: SetNull)
+  productoId    String
+  producto      Producto     @relation(fields: [productoId], references: [id], onDelete: Restrict)
+  /// Asesor que la vendió. Define quién la ve, igual que el responsable de un contacto.
+  asesorId      String?
+  asesor        Membresia?   @relation(fields: [asesorId], references: [id], onDelete: SetNull)
+
+  /// Monto de cada aporte (o el aporte único completo).
+  prima        Decimal  @db.Decimal(14, 2)
+  /// MENSUAL | TRIMESTRAL | SEMESTRAL | ANUAL (aporte único se guarda ANUAL)
+  frecuencia   String
+  fechaEmision DateTime @db.Date
+
+  /// VIGENTE | CAIDA | ANULADA
+  estado     String    @default("VIGENTE")
+  fechaBaja  DateTime? @db.Date
+  motivoBaja String?
+
+  /// Copia de la tabla al emitir: si mañana cambia, esta póliza conserva la
+  /// comisión con que se vendió.
+  modalidad  String
+  plazoAnios Int?
+  factores   Json
+
+  /// SIN_PDF | ILEGIBLE | VERIFICADA | CON_DIFERENCIAS
+  verificacion  String  @default("SIN_PDF")
+  diferencias   Json    @default("[]")
+  observaciones String?
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  documento DocumentoPoliza?
+  cobros    CobroComision[]
+
+  @@unique([empresaId, numero])
+  @@index([empresaId, asesorId])
+  @@index([contactoId])
+}
+
+/// El PDF de emisión. Va en la base (no en disco) para que funcione igual con
+/// varios servidores en la nube y quede aislado por empresa.
+model DocumentoPoliza {
+  id        String   @id @default(cuid())
+  empresaId String
+  empresa   Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  polizaId  String   @unique
+  poliza    Poliza   @relation(fields: [polizaId], references: [id], onDelete: Cascade)
+  nombre    String
+  tamano    Int
+  contenido Bytes
+  creadoEn  DateTime @default(now())
+}
+
+/// Depósito real de la aseguradora por una póliza.
+model CobroComision {
+  id          String     @id @default(cuid())
+  empresaId   String
+  empresa     Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  polizaId    String
+  poliza      Poliza     @relation(fields: [polizaId], references: [id], onDelete: Cascade)
+  fecha       DateTime   @db.Date
+  monto       Decimal    @db.Decimal(14, 2)
+  nota        String?
+  creadoPorId String?
+  creadoPor   Membresia? @relation(fields: [creadoPorId], references: [id], onDelete: SetNull)
+  creadoEn    DateTime   @default(now())
+
+  @@index([empresaId, polizaId])
 }

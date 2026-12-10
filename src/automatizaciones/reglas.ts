@@ -10,8 +10,16 @@ export const DISPARADORES = {
   OPORTUNIDAD_EN_ETAPA: 'Una oportunidad entra en una etapa',
   FORMULARIO_ENVIADO: 'Alguien llena un formulario',
   CITA_AGENDADA: 'Se agenda una cita',
+  POLIZA_EMITIDA: 'Se registra una póliza emitida',
+  POLIZA_CAIDA: 'Una póliza se cae o se anula',
 } as const;
 export type Disparador = keyof typeof DISPARADORES;
+
+/** Disparadores que solo se ofrecen si la empresa tiene el módulo encendido. */
+export const DISPARADOR_DE_MODULO: Partial<Record<Disparador, string>> = {
+  POLIZA_EMITIDA: 'SEGUROS',
+  POLIZA_CAIDA: 'SEGUROS',
+};
 
 export function esDisparador(v: string): v is Disparador {
   return v in DISPARADORES;
@@ -37,6 +45,9 @@ export const FILTROS = {
   FORMULARIO_ENVIADO: z.object({ formularioId: z.string().max(40).optional().default('') }),
   /** Vacío = cualquier cita (también las que agenda el equipo). */
   CITA_AGENDADA: z.object({ calendarioId: z.string().max(40).optional().default('') }),
+  /** Vacío = cualquier producto. */
+  POLIZA_EMITIDA: z.object({ productoId: z.string().max(40).optional().default('') }),
+  POLIZA_CAIDA: z.object({ productoId: z.string().max(40).optional().default('') }),
 } as const;
 export type Filtro<D extends Disparador> = z.infer<(typeof FILTROS)[D]>;
 
@@ -184,7 +195,8 @@ export type Evento =
     }
   | { tipo: 'OPORTUNIDAD_EN_ETAPA'; contactoId: string; oportunidadId: string; etapaId: string }
   | { tipo: 'FORMULARIO_ENVIADO'; contactoId: string; formularioId: string }
-  | { tipo: 'CITA_AGENDADA'; contactoId: string; citaId: string; calendarioId: string | null };
+  | { tipo: 'CITA_AGENDADA'; contactoId: string; citaId: string; calendarioId: string | null }
+  | { tipo: 'POLIZA_EMITIDA' | 'POLIZA_CAIDA'; contactoId: string; polizaId: string; productoId: string };
 
 function sinTildes(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -221,6 +233,11 @@ export function coincide(disparador: string, filtroGuardado: unknown, e: Evento)
     case 'CITA_AGENDADA': {
       const f = FILTROS.CITA_AGENDADA.safeParse(filtroGuardado ?? {});
       return f.success && (!f.data.calendarioId || f.data.calendarioId === e.calendarioId);
+    }
+    case 'POLIZA_EMITIDA':
+    case 'POLIZA_CAIDA': {
+      const f = FILTROS[e.tipo].safeParse(filtroGuardado ?? {});
+      return f.success && (!f.data.productoId || f.data.productoId === e.productoId);
     }
   }
 }

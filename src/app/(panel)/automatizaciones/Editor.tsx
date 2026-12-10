@@ -4,6 +4,7 @@ import { Formulario, type Estado } from '@/componentes/Formulario.tsx';
 import {
   CONDICIONES,
   DISPARADORES,
+  DISPARADOR_DE_MODULO,
   TIPOS_PASO,
   VARIABLES,
   VARIABLES_CITA,
@@ -19,6 +20,8 @@ interface Opciones {
   personas: { id: string; nombre: string }[];
   formularios: { id: string; nombre: string }[];
   calendarios: { id: string; nombre: string }[];
+  productosSeguro: { id: string; nombre: string }[];
+  modulos: string[];
 }
 
 type Accion = (previo: Estado, datos: FormData) => Promise<Estado>;
@@ -106,7 +109,9 @@ export function Editor({ inicial, opciones, accion }: { inicial: Definicion; opc
             value={d.disparador}
             onChange={(e) => cambiar({ disparador: e.target.value as Disparador, filtro: {} })}
           >
-            {(Object.keys(DISPARADORES) as Disparador[]).map((k) => (
+            {(Object.keys(DISPARADORES) as Disparador[])
+              .filter((k) => k === d.disparador || !DISPARADOR_DE_MODULO[k] || opciones.modulos.includes(DISPARADOR_DE_MODULO[k]!))
+              .map((k) => (
               <option key={k} value={k}>
                 {DISPARADORES[k]}
               </option>
@@ -181,6 +186,20 @@ export function Editor({ inicial, opciones, accion }: { inicial: Definicion; opc
               ))}
             </select>
             <span className="ayuda">Para recordatorios, desmarca «una sola vez» abajo: así corre con cada cita.</span>
+          </div>
+        )}
+        {(d.disparador === 'POLIZA_EMITIDA' || d.disparador === 'POLIZA_CAIDA') && (
+          <div className="campo">
+            <label htmlFor="a-producto">Producto</label>
+            <select id="a-producto" value={String(f.productoId ?? '')} onChange={(e) => cambiarFiltro({ productoId: e.target.value })}>
+              <option value="">Cualquier producto</option>
+              {opciones.productosSeguro.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.nombre}
+                </option>
+              ))}
+            </select>
+            {d.disparador === 'POLIZA_CAIDA' && <span className="ayuda">Sirve para avisar al asesor y tratar de recuperar al cliente.</span>}
           </div>
         )}
 

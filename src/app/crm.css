@@ -374,3 +374,26 @@ fieldset.horario input[type="time"] { width: auto; }
 .boton-pagina { display: inline-block; padding: 14px 28px; border-radius: 999px; font-size: 18px; font-weight: 600; text-decoration: none; border: 1px solid; }
 .pie-pagina-captura { text-align: center; padding: 28px; color: var(--texto-suave); font-size: 13px; border-top: 1px solid var(--borde); margin-top: 48px; }
 .vista-previa > .aviso { margin: 0; border-radius: 0; text-align: center; }
+
+/* --- Módulo de pólizas ----------------------------------------------------------- */
+.etiqueta.estado-poliza-VIGENTE { background: #e3f5ec; color: var(--exito); }
+.etiqueta.estado-poliza-CAIDA { background: #fff4d6; color: #8a5a00; }
+.etiqueta.estado-poliza-ANULADA { background: #eceef1; color: var(--texto-suave); }
+h1 .etiqueta { font-size: 13px; vertical-align: middle; margin-left: 6px; }
+.diferencias-pdf { background: #fff8eb; border: 1px solid #f3d9a4; border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.diferencias-pdf table { margin: 10px 0; background: transparent; }
+.diferencias-pdf td, .diferencias-pdf th { padding: 6px 10px 6px 0; }
+.aviso-suave { background: var(--fondo); border: 1px solid var(--borde); border-radius: 10px; padding: 10px 14px; margin: 14px 0; font-size: 14px; }
+dl.datos { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0 0 16px; }
+dl.datos dt { color: var(--texto-suave); font-size: 13px; }
+dl.datos dd { margin: 0; }
+.texto-largo { white-space: pre-wrap; }
+details.plegable { margin: 14px 0; }
+details.plegable > summary { cursor: pointer; font-weight: 600; }
+details.plegable[open] > summary { margin-bottom: 10px; }
+.tarjetas.compactas { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 14px; }
+.tarjetas.compactas .valor { font-size: 20px; }
+tfoot th { border-top: 1px solid var(--borde); }
+ul.modulos { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+ul.modulos li p { margin: 6px 0 0 26px; }
+.tabla-polizas td:first-child strong { white-space: nowrap; }

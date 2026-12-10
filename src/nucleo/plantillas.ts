@@ -9,6 +9,8 @@ export interface Plantilla {
   industria: string;
   nombre: string;
   descripcion: string;
+  /** Módulos por industria que arrancan encendidos (src/modulos/registro.ts). */
+  modulos?: string[];
   roles: { nombre: string; alcance: Alcance; permisos: Permiso[]; esAdmin?: boolean }[];
   campos: {
     entidad: Entidad;
@@ -23,7 +25,7 @@ export interface Plantilla {
   productos: { nombre: string; sku?: string; categoria?: string; precio: number; existencias?: number; campos?: Record<string, unknown> }[];
 }
 
-const TODOS: Permiso[] = ['CONFIGURAR', 'USUARIOS', 'VER_SENSIBLES', 'ELIMINAR', 'CATALOGO'];
+const TODOS: Permiso[] = ['CONFIGURAR', 'USUARIOS', 'VER_SENSIBLES', 'ELIMINAR', 'CATALOGO', 'COMISIONES'];
 
 export const GENERICA: Plantilla = {
   industria: 'GENERICA',
@@ -55,6 +57,7 @@ export const SEGUROS: Plantilla = {
   industria: 'SEGUROS',
   nombre: 'Seguros e inversión',
   descripcion: 'Asesores que colocan pólizas de vida e inversión, con comisión confidencial.',
+  modulos: ['SEGUROS'],
   roles: [
     { nombre: 'Administrador', alcance: 'TODO', permisos: TODOS, esAdmin: true },
     { nombre: 'Coach', alcance: 'EQUIPO', permisos: [] },
@@ -70,8 +73,6 @@ export const SEGUROS: Plantilla = {
     { entidad: 'OPORTUNIDAD', etiqueta: 'Número de póliza', tipo: 'TEXTO' },
     { entidad: 'OPORTUNIDAD', etiqueta: 'Comisión esperada', tipo: 'MONEDA', sensible: true, ayuda: 'Lo que la aseguradora le paga a la empresa.' },
     { entidad: 'PRODUCTO', etiqueta: 'Aseguradora', tipo: 'TEXTO' },
-    { entidad: 'PRODUCTO', etiqueta: 'Plazo en años', tipo: 'NUMERO' },
-    { entidad: 'PRODUCTO', etiqueta: 'Modalidad', tipo: 'LISTA', opciones: ['Prima periódica', 'Aporte único'] },
   ],
   embudos: [
     {

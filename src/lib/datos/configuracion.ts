@@ -4,7 +4,8 @@ import { comoSistema } from '../db.ts';
 import { enEmpresa, puede, type Contexto } from '../contexto.ts';
 import { auditar, definiciones, texto } from './comun.ts';
 import { claveDesdeEtiqueta, esTipoCampo, type Entidad } from '@/nucleo/campos.ts';
-import { esAlcance, esPermiso } from '@/nucleo/permisos.ts';
+import { esAlcance, esPermiso, permisosDisponibles, PERMISO_DE_MODULO } from '@/nucleo/permisos.ts';
+import { MODULOS, modulosValidos } from '@/modulos/registro.ts';
 
 export type Resultado = { error?: string; ok?: string };
 
@@ -199,11 +200,16 @@ export async function guardarRol(ctx: Contexto, id: string | null, datos: FormDa
   if (sin) return sin;
   const nombre = texto(datos, 'nombre');
   const alcance = texto(datos, 'alcance');
-  const permisos = datos.getAll('permisos').map(String).filter(esPermiso);
+  const disponibles = permisosDisponibles(ctx.empresa.modulos);
+  const pedidos = datos.getAll('permisos').map(String).filter(esPermiso).filter((p) => disponibles.includes(p));
   if (!nombre) return { error: 'Escribe el nombre del rol' };
   if (!esAlcance(alcance)) return { error: 'Alcance inválido' };
 
   return enEmpresa(ctx, async (tx) => {
+    // Los permisos de un módulo apagado no se ofrecen en pantalla: se conservan
+    // tal como estaban para cuando se vuelva a encender.
+    const previo = id ? await tx.rol.findUnique({ where: { id }, select: { permisos: true } }) : null;
+    const permisos = [...pedidos, ...(previo?.permisos ?? []).filter((p) => esPermiso(p) && !disponibles.includes(p))];
     if (id) {
       // Nadie se puede quitar a si mismo la llave de la configuracion.
       const mio = await tx.membresia.findUnique({ where: { id: ctx.membresiaId } });
@@ -331,4 +337,42 @@ export async function empresasDelUsuario(ctx: Contexto) {
     }),
   );
   return ms.map((m) => m.empresa);
+}
+
+// ---------- Módulos por industria ----------
+
+export function modulosDeEmpresa(ctx: Contexto) {
+  return Object.entries(MODULOS).map(([clave, m]) => ({
+    clave,
+    nombre: m.nombre,
+    descripcion: m.descripcion,
+    encendido: ctx.empresa.modulos.includes(clave as keyof typeof MODULOS),
+    permisos: Object.entries(PERMISO_DE_MODULO).filter(([, mod]) => mod === clave).map(([p]) => p),
+  }));
+}
+
+export async function guardarModulos(ctx: Contexto, datos: FormData): Promise<Resultado> {
+  const sin = exigir(ctx, 'CONFIGURAR');
+  if (sin) return sin;
+  const modulos = modulosValidos(datos.getAll('modulos').map(String));
+  const nuevos = modulos.filter((m) => !ctx.empresa.modulos.includes(m));
+  return enEmpresa(ctx, async (tx) => {
+    await tx.empresa.update({ where: { id: ctx.empresaId }, data: { modulos } });
+    // Al encender un módulo, el rol de quien lo enciende recibe sus permisos:
+    // si no, nadie podría usarlo hasta editar los roles.
+    const permisosNuevos = Object.entries(PERMISO_DE_MODULO)
+      .filter(([, m]) => nuevos.includes(m!))
+      .map(([p]) => p);
+    if (permisosNuevos.length) {
+      const mio = await tx.membresia.findUnique({ where: { id: ctx.membresiaId }, select: { rol: { select: { id: true, permisos: true } } } });
+      if (mio) {
+        await tx.rol.update({
+          where: { id: mio.rol.id },
+          data: { permisos: [...new Set([...mio.rol.permisos, ...permisosNuevos])] },
+        });
+      }
+    }
+    await auditar(ctx, tx, 'MODULOS', 'Empresa', ctx.empresaId, modulos.join(',') || 'ninguno');
+    return { ok: 'Módulos guardados' };
+  });
 }

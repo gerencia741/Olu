@@ -13,6 +13,7 @@ import {
   DISPARADORES,
   momentoDeCita,
   esDisparador,
+  DISPARADOR_DE_MODULO,
   PASO,
   PROFUNDIDAD_MAXIMA,
   rellenar,
@@ -535,10 +536,15 @@ export async function opcionesEditor(ctx: Contexto) {
       tx.formulario.findMany({ select: { id: true, nombre: true }, orderBy: { nombre: 'asc' } }),
       tx.calendario.findMany({ select: { id: true, nombre: true }, orderBy: { nombre: 'asc' } }),
     ]);
+    const productosSeguro = ctx.empresa.modulos.includes('SEGUROS')
+      ? await tx.producto.findMany({ where: { seguro: { isNot: null } }, select: { id: true, nombre: true }, orderBy: { nombre: 'asc' } })
+      : [];
     return {
       canales,
       formularios,
       calendarios,
+      productosSeguro,
+      modulos: ctx.empresa.modulos as string[],
       etapas: etapas.map((e) => ({ id: e.id, tipo: e.tipo, nombre: `${e.embudo.nombre} · ${e.nombre}` })),
       personas: personas.map((p) => ({ id: p.id, nombre: p.usuario.nombre })),
     };
@@ -604,6 +610,9 @@ async function referenciasValidas(tx: Tx, filtro: Record<string, unknown>, pasos
   if (typeof filtro.calendarioId === 'string' && filtro.calendarioId) {
     if (!(await tx.calendario.count({ where: { id: filtro.calendarioId } }))) return 'El calendario elegido no existe.';
   }
+  if (typeof filtro.productoId === 'string' && filtro.productoId) {
+    if (!(await tx.producto.count({ where: { id: filtro.productoId } }))) return 'El producto elegido no existe.';
+  }
   for (const p of pasos) {
     if (p.tipo === 'ENVIAR_MENSAJE') canales.add(p.canalId);
     if (p.tipo === 'MOVER_OPORTUNIDAD' || p.tipo === 'CREAR_OPORTUNIDAD') etapas.add(p.etapaId);
@@ -636,6 +645,8 @@ export async function guardarAutomatizacion(
   const v = validar(entrada);
   if (!v.ok) return { error: v.error };
   const { nombre, disparador, filtro, pasos, unaVezPorContacto } = v.valor;
+  const modulo = DISPARADOR_DE_MODULO[disparador];
+  if (modulo && !(ctx.empresa.modulos as string[]).includes(modulo)) return { error: 'Ese disparador es de un módulo que no está encendido.' };
 
   return enEmpresa(ctx, async (tx) => {
     const malo = await referenciasValidas(tx, filtro, pasos);

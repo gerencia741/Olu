@@ -52,3 +52,7 @@ export async function invitarUsuario(_p: Estado, datos: FormData): Promise<Estad
 export async function actualizarMiembro(id: string, _p: Estado, datos: FormData): Promise<Estado> {
   return listo(await conf.actualizarMiembro(await exigirContexto(), id, datos));
 }
+
+export async function guardarModulos(_p: Estado, datos: FormData): Promise<Estado> {
+  return listo(await conf.guardarModulos(await exigirContexto(), datos));
+}

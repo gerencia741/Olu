@@ -27,7 +27,9 @@ const PAGINAS_UTILES = 8;
 
 async function leerLineas(datos: Uint8Array): Promise<{ lineas: Linea[]; paginas: number }> {
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const tarea = getDocument({ data: datos, useSystemFonts: true });
+  // pdf.js se queda con el buffer que recibe (lo deja vacío para quien llama):
+  // se le pasa una copia para que el original se pueda guardar después.
+  const tarea = getDocument({ data: datos.slice(), useSystemFonts: true });
   const doc = await tarea.promise;
 
   const lineas: Linea[] = [];

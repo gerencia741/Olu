@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { exigirContexto, puede } from '@/lib/contexto.ts';
+import { polizaDeOportunidad } from '@/lib/datos/polizas.ts';
 import { cargarOportunidad } from '@/lib/datos/oportunidades.ts';
 import { ETIQUETA_ESTADO } from '@/lib/formato.ts';
 import { FormularioOportunidad } from '../FormularioOportunidad.tsx';
@@ -16,6 +17,7 @@ export default async function FichaOportunidad({ params }: { params: Promise<{ i
   const d = await cargarOportunidad(ctx, id);
   if (!d) notFound();
   const { oportunidad: o, actividades, ...opciones } = d;
+  const seguro = await polizaDeOportunidad(ctx, id);
 
   return (
     <>
@@ -28,6 +30,16 @@ export default async function FichaOportunidad({ params }: { params: Promise<{ i
             <span className={`etiqueta ${o.estado}`}>{ETIQUETA_ESTADO[o.estado]}</span>
           </p>
         </div>
+        {seguro &&
+          (seguro.poliza ? (
+            <Link href={`/polizas/${seguro.poliza.id}`} className="boton secundario">
+              Póliza {seguro.poliza.numero}
+            </Link>
+          ) : (
+            <Link href={`/polizas/nueva?oportunidad=${o.id}`} className={o.estado === 'GANADA' ? 'boton' : 'boton secundario'}>
+              Registrar póliza
+            </Link>
+          ))}
       </div>
 
       <div className="dos-columnas">

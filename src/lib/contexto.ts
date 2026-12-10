@@ -1,10 +1,11 @@
 import 'server-only';
 import { cache } from 'react';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { conEmpresa, type Tx } from './db.ts';
 import { leerSesion } from './sesion.ts';
 import { equipoDe } from '@/nucleo/equipo.ts';
-import { esAlcance, esPermiso, type Alcance, type Permiso } from '@/nucleo/permisos.ts';
+import { esAlcance, esPermiso, permisosDisponibles, type Alcance, type Permiso } from '@/nucleo/permisos.ts';
+import { modulosValidos, type Modulo } from '@/modulos/registro.ts';
 
 /** Quien hace el pedido, en que empresa y con que permisos. */
 export interface Contexto {
@@ -12,7 +13,7 @@ export interface Contexto {
   empresaId: string;
   membresiaId: string;
   nombre: string;
-  empresa: { nombre: string; moneda: string; industria: string; zonaHoraria: string };
+  empresa: { nombre: string; moneda: string; industria: string; zonaHoraria: string; modulos: Modulo[] };
   rol: { nombre: string; alcance: Alcance; permisos: Permiso[] };
 }
 
@@ -27,30 +28,45 @@ export const exigirContexto = cache(async (): Promise<Contexto> => {
       select: {
         id: true,
         usuario: { select: { nombre: true, activo: true } },
-        empresa: { select: { nombre: true, moneda: true, industria: true, zonaHoraria: true } },
+        empresa: { select: { nombre: true, moneda: true, industria: true, zonaHoraria: true, modulos: true } },
         rol: { select: { nombre: true, alcance: true, permisos: true } },
       },
     }),
   );
   // Membresia desactivada o borrada: la sesion deja de valer.
   if (!m || !m.usuario.activo) redirect('/login?salir=1');
+  const modulos = modulosValidos(m.empresa.modulos);
+  const disponibles = permisosDisponibles(modulos);
 
   return {
     usuarioId: sesion.usuarioId,
     empresaId: sesion.empresaId,
     membresiaId: m.id,
     nombre: m.usuario.nombre,
-    empresa: m.empresa,
+    empresa: { ...m.empresa, modulos },
     rol: {
       nombre: m.rol.nombre,
       alcance: esAlcance(m.rol.alcance) ? m.rol.alcance : 'PROPIO',
-      permisos: m.rol.permisos.filter(esPermiso),
+      // Un permiso de un módulo apagado deja de valer aunque siga en el rol.
+      permisos: m.rol.permisos.filter((p): p is Permiso => esPermiso(p) && disponibles.includes(p)),
     },
   };
 });
 
 export function puede(ctx: Contexto, permiso: Permiso): boolean {
   return ctx.rol.permisos.includes(permiso);
+}
+
+/** ¿La empresa tiene encendido este módulo? */
+export function tieneModulo(ctx: Contexto, modulo: Modulo): boolean {
+  return ctx.empresa.modulos.includes(modulo);
+}
+
+/** Para las páginas de un módulo: si está apagado, como si no existieran. */
+export async function exigirModulo(modulo: Modulo): Promise<Contexto> {
+  const ctx = await exigirContexto();
+  if (!tieneModulo(ctx, modulo)) notFound();
+  return ctx;
 }
 
 export async function exigirPermiso(permiso: Permiso): Promise<Contexto> {

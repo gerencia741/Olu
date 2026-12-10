@@ -12,6 +12,7 @@ export default async function LayoutConfiguracion({ children }: { children: Reac
       { href: '/configuracion/embudos', texto: 'Embudos' },
       { href: '/configuracion/roles', texto: 'Roles' },
       { href: '/configuracion/canales', texto: 'Canales' },
+      { href: '/configuracion/modulos', texto: 'Módulos' },
     );
   }
   if (puede(ctx, 'USUARIOS')) enlaces.push({ href: '/configuracion/usuarios', texto: 'Usuarios' });

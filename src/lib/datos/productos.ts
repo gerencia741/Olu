@@ -3,6 +3,7 @@ import { enEmpresa, puede, type Contexto } from '../contexto.ts';
 import { auditar, definicionesVisibles, entradaCampos, numero, texto } from './comun.ts';
 import { fusionar, leerValores, recortar } from '@/nucleo/campos.ts';
 import type { ResultadoGuardar } from './contactos.ts';
+import { tablaDeProducto } from './polizas.ts';
 
 export async function listarProductos(ctx: Contexto, busqueda: string) {
   return enEmpresa(ctx, async (tx) => {
@@ -44,6 +45,7 @@ export async function cargarProducto(ctx: Contexto, id: string | null) {
     if (!p) return null;
     return {
       defs,
+      tabla: await tablaDeProducto(ctx, tx, id),
       producto: {
         id: p.id,
         nombre: p.nombre,

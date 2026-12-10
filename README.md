@@ -10,9 +10,7 @@ venda algo. Cada empresa cliente (tenant) tiene sus datos aislados y adapta el
 CRM a lo que vende sin tocar código.
 
 Financial Freedom es la primera empresa que lo usa (plantilla *Seguros e
-inversión*). La lógica de comisiones de Investors y la lectura de pólizas en
-PDF quedaron en `src/modulos/seguros/` y se volverán a conectar como módulo de
-esa plantilla.
+inversión*, con el módulo *Pólizas y comisiones* encendido).
 
 ## Qué configura cada empresa
 
@@ -23,6 +21,7 @@ esa plantilla.
 | **Embudos y etapas** | Uno o varios procesos de venta, cada etapa con su probabilidad de cierre. |
 | **Roles** | Qué ve cada rol (toda la empresa, su equipo o solo lo suyo) y qué puede hacer. |
 | **Usuarios y equipos** | Cada persona tiene un supervisor; una misma persona puede estar en varias empresas. |
+| **Módulos por industria** | Piezas propias de un negocio que se encienden en *Configuración → Módulos* (hoy: *Pólizas y comisiones*). Al apagarlas no se borra nada. |
 
 Una empresa nueva arranca desde una **plantilla por industria**
 (`src/nucleo/plantillas.ts`): *General*, *Seguros e inversión* y
@@ -63,7 +62,9 @@ Una empresa nueva arranca desde una **plantilla por industria**
     src/lib/datos/automatizaciones.ts  motor: emitir eventos y correr los pasos
     src/captura/       campos de formulario, bloques de página y antispam
     src/app/f, r, p/   formularios, reservas y páginas públicas (sin sesión)
-    src/modulos/seguros/  motor de comisiones y lectura de PDF (por conectar)
+    src/modulos/registro.ts   módulos por industria disponibles
+    src/modulos/seguros/  motor de comisiones, reglas de pólizas y lectura del PDF
+    src/lib/datos/polizas.ts  pólizas, depósitos y cartera (aquí se recorta la comisión)
     prisma/            esquema, migraciones (incluida la de RLS) y semilla
     tests/             pruebas sin base; tests/db/ pruebas contra Postgres
 
@@ -109,7 +110,7 @@ Usuarios de la semilla (clave `Cambiar123*`):
 | vendedor1@ / vendedor2@autosdelvalle.test | Autos del Valle (demo) | Vendedor |
 
 ```bash
-npm test          # campos, fechas, agenda, captura y motor de seguros
+npm test          # campos, fechas, agenda, captura, seguros y lectura de PDF
 npm run test:db   # aislamiento entre empresas (necesita db:servidor)
 ```
 
@@ -149,7 +150,12 @@ npm run test:db   # aislamiento entre empresas (necesita db:servidor)
    web; páginas de captura armadas por bloques. Nuevos disparadores *se llenó
    un formulario* y *se agendó una cita*, y el paso *esperar hasta antes o
    después de la cita* (receta *Confirmación y recordatorio de cita*).
-6. Módulos por industria (seguros: comisiones, cartera y PDF)
+6. **Módulos por industria** ✓: cada empresa enciende los que necesita. El
+   primero, *Pólizas y comisiones*: registro de pólizas emitidas con su PDF
+   (que se lee para verificar lo tecleado), tabla de comisión por producto,
+   comisión proyectada y ganada por póliza, bajas sin perder historial,
+   depósitos de la aseguradora y cartera por cobrar por asesor y producto.
+   Disparadores *se registra una póliza* y *una póliza se cae*.
 7. Venta del software: alta de clientes, planes y cobro
 
 ## Conectar canales
@@ -218,3 +224,29 @@ identificador de la empresa:
   HTML.
 - Los campos confidenciales que pide un formulario se guardan como cualquier
   otro; en las respuestas solo los ve quien puede ver datos sensibles.
+
+## Pólizas y comisiones (módulo de seguros)
+
+Se enciende en *Configuración → Módulos*. Agrega *Pólizas* al menú y, para
+quien tiene el permiso **Ver comisiones**, *Comisiones y cartera*.
+
+- **Tabla de comisión**: en la ficha de cada producto (solo con permiso de
+  comisiones y de catálogo): modalidad, plazo, código con que la aseguradora lo
+  imprime y el porcentaje de cada año (`65; 6.75; 6.25; 2.8; 1.8`). Cada póliza
+  guarda una copia al emitirse: cambiar la tabla no altera las ya vendidas.
+- **Emisión**: el asesor teclea la póliza y adjunta el PDF. El PDF solo sirve
+  para **verificar**: si el número, el cliente, el producto, la prima, la
+  frecuencia o la fecha no coinciden, se muestran las diferencias y se corrige
+  o se guarda igual (queda marcada y auditada). Un PDF que no se puede leer no
+  bloquea. El lector actual entiende el formato de Investors Trust
+  (`src/modulos/seguros/pdf-poliza.ts`). El PDF se guarda en la base y se
+  descarga por `/api/polizas/<id>/pdf`, con sesión y alcance.
+- **Comisión**: se proyecta asumiendo que el cliente cumple sus aportes; se
+  gana conforme aporta. Una póliza **caída** conserva lo ganado hasta su baja;
+  una **anulada** no deja nada. Nada se borra al dar de baja; borrar del todo
+  exige el permiso de eliminar.
+- **Cartera**: lo esperado menos lo depositado, y la parte que ya se ganó y
+  todavía no llega ("exigible hoy"), por póliza, asesor y producto.
+- **Quién ve qué**: las pólizas se ven con el mismo alcance que los contactos
+  (por su asesor). Los números de comisión solo salen del servidor para quien
+  tiene **Ver comisiones**; el resto ni los recibe.

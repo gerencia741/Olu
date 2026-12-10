@@ -1,4 +1,4 @@
-import { exigirContexto, puede } from '@/lib/contexto.ts';
+import { exigirContexto, puede, tieneModulo } from '@/lib/contexto.ts';
 import { empresasDelUsuario } from '@/lib/datos/configuracion.ts';
 import { contarMisTareas } from '@/lib/datos/actividades.ts';
 import { contarNoLeidas } from '@/lib/datos/conversaciones.ts';
@@ -26,6 +26,10 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
     { href: '/tareas', texto: 'Tareas', cuenta: tareas.pendientes, alerta: tareas.vencidas > 0 },
     { href: '/productos', texto: 'Productos' },
   ];
+  if (tieneModulo(ctx, 'SEGUROS')) {
+    enlaces.push({ href: '/polizas', texto: 'Pólizas' });
+    if (puede(ctx, 'COMISIONES')) enlaces.push({ href: '/cartera', texto: 'Comisiones y cartera' });
+  }
   if (puede(ctx, 'CONFIGURAR')) {
     enlaces.push({ href: '/captura', texto: 'Captura' }, { href: '/automatizaciones', texto: 'Automatizaciones' });
   }
