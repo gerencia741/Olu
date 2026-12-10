@@ -460,3 +460,31 @@ ul.modulos li p { margin: 6px 0 0 26px; }
 .vista-mensaje { white-space: pre-wrap; background: var(--fondo); border-radius: 8px; padding: 12px 14px; font-size: 14px; margin: 0; }
 .bajas-contacto { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
 .bajas-contacto form { display: inline; }
+/* Contactos: listas, filtros, lote, importar */
+.pestanas-listas { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.pestanas-listas a { padding: 5px 12px; border-radius: 999px; background: var(--superficie); border: 1px solid var(--borde); font-size: 13px; text-decoration: none; color: var(--texto); }
+.pestanas-listas a.activa { background: var(--primario); border-color: var(--primario); color: #fff; }
+.pestanas-listas a.activa .tenue { color: #e8ddf5; }
+details.filtros { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 8px 14px; margin-bottom: 14px; }
+details.filtros summary { cursor: pointer; font-weight: 600; font-size: 14px; padding: 4px 0; }
+.rejilla-filtros { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 14px; margin: 10px 0; }
+.rejilla-filtros .ancho-2 { grid-column: span 2; }
+.rejilla-filtros .ancho-total { grid-column: 1 / -1; }
+.guardar-lista { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; border-top: 1px solid var(--borde); padding-top: 10px; margin-top: 6px; }
+.formulario.lista-en-linea { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; }
+.formulario.lista-en-linea .fila-acciones { margin: 0; }
+.barra-lote { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--borde); font-size: 14px; }
+.barra-lote select, .barra-lote input:not([type="checkbox"]) { width: auto; }
+.enlace-boton { background: none; border: 0; padding: 0; color: var(--primario); text-decoration: underline; font-weight: 500; }
+button.peligro { background: var(--alerta); border-color: var(--alerta); }
+.error-en-linea { color: var(--alerta); font-size: 13px; }
+.ok-en-linea { color: #1d7a45; font-size: 13px; }
+td.celda-marca { width: 34px; }
+.paginacion { display: flex; gap: 16px; justify-content: center; align-items: center; padding: 12px; font-size: 14px; }
+.pasos-importar { display: grid; gap: 14px; }
+.vista-csv { font-size: 12px; }
+.vista-csv td, .vista-csv th { white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.mapeo { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(200px, 1.4fr) minmax(0, 1.6fr); gap: 6px 14px; align-items: center; font-size: 14px; }
+.mapeo .ejemplo { color: var(--texto-suave); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grupo-duplicado { padding: 12px 14px; border-bottom: 1px solid var(--borde); }
+.grupo-duplicado:last-child { border-bottom: 0; }

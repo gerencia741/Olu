@@ -169,6 +169,24 @@ test('campañas y sus destinatarios tampoco cruzan de empresa', async () => {
   );
 });
 
+test('listas guardadas e importaciones tampoco cruzan de empresa', async () => {
+  const deB = await comoEmpresa(B.empresaId, async (tx) => ({
+    lista: await tx.listaContactos.create({ data: { empresaId: B.empresaId, nombre: `lista de B ${sufijo}`, filtro: { etiquetas: ['vip'] } } }),
+    imp: await tx.importacion.create({ data: { empresaId: B.empresaId, archivo: 'b.csv' } }),
+  }));
+  const desdeA = await conEmpresa(A, async (tx) => ({
+    listas: await tx.listaContactos.count({ where: { id: deB.lista.id } }),
+    importaciones: await tx.importacion.count({ where: { id: deB.imp.id } }),
+  }));
+  assert.deepEqual(desdeA, { listas: 0, importaciones: 0 });
+  const cambiadas = await conEmpresa(A, (tx) => tx.listaContactos.updateMany({ where: { id: deB.lista.id }, data: { nombre: 'robada' } }));
+  assert.equal(cambiadas.count, 0);
+  // Un contacto de A no se puede colgar de una importación de B (para luego "deshacerla").
+  await assert.rejects(
+    conEmpresa(A, (tx) => tx.importacion.create({ data: { empresaId: B.empresaId, archivo: 'x.csv' } })),
+  );
+});
+
 test('calendarios, citas, formularios, respuestas y páginas tampoco cruzan de empresa', async () => {
   const slug = `captura-${sufijo}`;
   const deB = await comoEmpresa(B.empresaId, async (tx) => {

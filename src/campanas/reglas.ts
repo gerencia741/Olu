@@ -29,9 +29,11 @@ export interface Segmento {
   etiquetas: string[];
   origen: string | null;
   responsableId: string | null;
+  /** Una lista guardada de contactos: su filtro se suma a los de arriba. */
+  listaId: string | null;
 }
 
-export const SEGMENTO_VACIO: Segmento = { etiquetas: [], origen: null, responsableId: null };
+export const SEGMENTO_VACIO: Segmento = { etiquetas: [], origen: null, responsableId: null, listaId: null };
 
 export function leerSegmento(v: unknown): Segmento {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
@@ -39,7 +41,7 @@ export function leerSegmento(v: unknown): Segmento {
     ? [...new Set(o.etiquetas.filter((e): e is string => typeof e === 'string' && !!e.trim()).map((e) => e.trim()))].slice(0, 20)
     : [];
   const cadena = (x: unknown) => (typeof x === 'string' && x.trim() ? x.trim() : null);
-  return { etiquetas, origen: cadena(o.origen), responsableId: cadena(o.responsableId) };
+  return { etiquetas, origen: cadena(o.origen), responsableId: cadena(o.responsableId), listaId: cadena(o.listaId) };
 }
 
 /** Filtro de Prisma para los contactos del segmento (se suma al de alcance del rol). */
@@ -51,8 +53,9 @@ export function filtroSegmento(s: Segmento) {
   };
 }
 
-export function describirSegmento(s: Segmento, responsable?: string | null): string {
+export function describirSegmento(s: Segmento, responsable?: string | null, lista?: string | null): string {
   const partes: string[] = [];
+  if (s.listaId) partes.push(`de la lista «${lista ?? 'eliminada'}»`);
   if (s.etiquetas.length) partes.push(`con ${s.etiquetas.length === 1 ? 'la etiqueta' : 'las etiquetas'} ${s.etiquetas.join(', ')}`);
   if (s.origen) partes.push(`que llegaron por ${s.origen}`);
   if (s.responsableId) partes.push(`a cargo de ${responsable ?? 'una persona'}`);

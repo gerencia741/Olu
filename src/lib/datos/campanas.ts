@@ -27,6 +27,8 @@ import {
 } from '@/campanas/reglas.ts';
 import type { Estado } from '@/componentes/Formulario.tsx';
 
+import { leerFiltro, whereFiltro } from '@/contactos/filtros.ts';
+
 // Campañas masivas: un mensaje por un canal a los contactos de un segmento.
 // Se arma como borrador, se revisa a quiénes llega, y al confirmar se fija la
 // lista de destinatarios. Un proceso en segundo plano (el mismo de las
@@ -104,8 +106,14 @@ export async function datosEditor(ctx: Contexto) {
       tx.contacto.findMany({ where: { origen: { not: null } }, distinct: ['origen'], select: { origen: true }, orderBy: { origen: 'asc' }, take: 100 }),
       responsablesAsignables(ctx, tx),
     ]);
+    const listas = await tx.listaContactos.findMany({
+      where: { OR: [{ compartida: true }, { autorId: ctx.membresiaId }] },
+      select: { id: true, nombre: true },
+      orderBy: { nombre: 'asc' },
+    });
     return {
       canales,
+      listas,
       etiquetas: etiquetas.map((x) => x.e),
       origenes: origenes.map((o) => o.origen!).filter(Boolean),
       responsables,
@@ -113,10 +121,23 @@ export async function datosEditor(ctx: Contexto) {
   });
 }
 
+/** La lista guardada del segmento, si este usuario la puede ver. */
+async function listaDelSegmento(ctx: Contexto, tx: Tx, s: Segmento) {
+  if (!s.listaId) return null;
+  return tx.listaContactos.findFirst({
+    where: { id: s.listaId, OR: [{ compartida: true }, { autorId: ctx.membresiaId }] },
+    select: { id: true, nombre: true, filtro: true },
+  });
+}
+
 /** Contactos del segmento que este usuario puede ver. */
 async function candidatos(ctx: Contexto, tx: Tx, s: Segmento) {
+  const lista = await listaDelSegmento(ctx, tx, s);
+  // Si la lista se borró o ya no es visible, la campaña no llega a nadie (nunca a "todos").
+  if (s.listaId && !lista) return [];
+  const deLista = lista ? whereFiltro(leerFiltro(lista.filtro), ctx.empresa.zonaHoraria) : {};
   return tx.contacto.findMany({
-    where: { ...filtroSegmento(s), ...(await filtroResponsable(ctx, tx)) },
+    where: { AND: [filtroSegmento(s), deLista, await filtroResponsable(ctx, tx)] },
     select: { id: true, email: true, telefono: true, bajaCorreoEn: true, bajaWhatsappEn: true },
     orderBy: { creadoEn: 'asc' },
   });
@@ -163,7 +184,7 @@ export async function cargarCampana(ctx: Contexto, id: string) {
       ...c,
       tipo,
       segmento,
-      descripcionSegmento: describirSegmento(segmento, responsable),
+      descripcionSegmento: describirSegmento(segmento, responsable, (await listaDelSegmento(ctx, tx, segmento))?.nombre),
       audiencia: audiencia && { ...audiencia, incluidos: audiencia.incluidos.length },
       destinatarios: destinatarios.slice(0, 500),
       metricas,
@@ -187,6 +208,7 @@ function leerFormulario(datos: FormData) {
       etiquetas: datos.getAll('etiquetas').map(String),
       origen: texto(datos, 'origen'),
       responsableId: texto(datos, 'responsableId'),
+      listaId: texto(datos, 'listaId'),
     }),
   };
 }
@@ -203,6 +225,7 @@ export async function guardarCampana(ctx: Contexto, id: string | null, datos: Fo
     if (f.segmento.responsableId && !(await responsablesAsignables(ctx, tx)).some((r) => r.id === f.segmento.responsableId)) {
       return { error: 'Ese responsable no está a tu alcance.' };
     }
+    if (f.segmento.listaId && !(await listaDelSegmento(ctx, tx, f.segmento))) return { error: 'Esa lista ya no existe.' };
     const data = {
       nombre: f.nombre,
       canalId: canal.id,

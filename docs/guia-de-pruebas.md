@@ -1,0 +1,182 @@
+# Guía para probar olú
+
+Recorrido por todo el sistema, en local, sin enviar nada real. Cada paso dice
+qué hacer y qué debería pasar. Marca ✅ o anota lo que no te cuadre.
+
+**Antes de empezar**
+
+- olú corriendo en <http://localhost:3000> (en el navegador del panel de
+  Claude o en el tuyo).
+- Usuarios de prueba: los de la tabla *Usuarios de la semilla* del README,
+  todos con la misma clave. Para ver lo que ve cada rol, conviene tener una
+  ventana normal y otra de incógnito con usuarios distintos.
+- Si algo queda muy desordenado, se puede volver a los datos iniciales con
+  `npx prisma migrate reset` (borra todo lo local y carga la semilla otra vez).
+
+---
+
+## 1. Entrar y cuenta
+
+| # | Haz esto | Debería pasar |
+|---|---|---|
+| 1.1 | Entra con el usuario de Gerencia | Llegas a Inicio de una de tus empresas |
+| 1.2 | Cambia de empresa con el selector de la barra izquierda | Cambian el nombre, el menú y todos los datos |
+| 1.3 | Sal y entra con una clave mala 9 veces | Al noveno intento: "Demasiados intentos…" |
+| 1.4 | "¿Olvidaste tu contraseña?" con tu correo | Dice que te envió un enlace; en local el correo aparece en la consola del servidor |
+| 1.5 | Abre ese enlace y pon una clave nueva dos veces | "Listo"; la sesión que tenías abierta en otra ventana se cierra |
+| 1.6 | Vuelve a abrir el mismo enlace | "El enlace ya no sirve" |
+
+## 2. Inicio
+
+| # | Haz esto | Debería pasar |
+|---|---|---|
+| 2.1 | Mira Inicio como Gerencia | Contactos, oportunidades abiertas, tus tareas, pronóstico y ganado del mes de toda la empresa |
+| 2.2 | Entra como un asesor | Los números son solo de lo suyo |
+
+## 3. Contactos
+
+| # | Haz esto | Debería pasar |
+|---|---|---|
+| 3.1 | Crea un contacto con nombre, correo, teléfono, etiquetas y origen | Aparece en la lista y abre su ficha |
+| 3.2 | Llena los campos personalizados de la ficha | Se guardan; los marcados como sensibles solo los ve quien tiene el permiso |
+| 3.3 | Busca por nombre, correo, teléfono o etiqueta | Lo encuentra |
+| 3.4 | En la ficha: deja una nota, una llamada y una tarea | Aparecen en el historial; la tarea también en Tareas |
+| 3.5 | Entra como un asesor | Solo ve sus contactos; el coach ve los de su equipo |
+| 3.6 | Borra un contacto (como Gerencia) | Desaparece; un asesor no tiene el botón |
+| 3.7 | *Importar*: sube un CSV de Excel con nombre, correo, teléfono y una fila con correo malo; pon una etiqueta para todos | *Revisar* cuenta nuevos, completados y filas con problemas; al importar aparecen con la etiqueta |
+| 3.8 | Importa otra vez el mismo archivo | No se duplica nadie: salen como "se completan" |
+| 3.9 | En *Importaciones anteriores*, pulsa *Deshacer* | Pide confirmar y borra los que creó |
+| 3.10 | Abre *Filtrar*, elige una etiqueta y un responsable; guarda como lista "Para todo el equipo" | Aparece como pestaña; otro usuario también la ve |
+| 3.11 | Marca varios contactos y usa *Agregar etiqueta* / *Cambiar responsable*; prueba *Elegir los N* | Se aplica a todos; el asesor no ve la opción *Eliminar* |
+| 3.12 | *Exportar* con un filtro activo y ábrelo en Excel | Acentos bien, columnas separadas, solo los del filtro |
+| 3.13 | Crea dos contactos con el mismo correo y entra a *Duplicados* | Aparecen juntos; al fusionar queda uno con el historial de ambos |
+| 3.14 | En una campaña, elige una *Lista guardada* | "¿A quiénes llega?" cuenta los de la lista |
+
+## 4. Oportunidades (embudo)
+
+| # | Haz esto | Debería pasar |
+|---|---|---|
+| 4.1 | Abre Oportunidades | Tablero por etapas con el valor de cada columna |
+| 4.2 | Crea una oportunidad para un contacto, con producto y valor | Aparece en la primera etapa |
+| 4.3 | Arrástrala a otra etapa | Se mueve y cambian los totales |
+| 4.4 | Llévala a "ganada" y otra a "perdida" | Salen del tablero abierto; la ganada suma en "Ganado este mes" |
+| 4.5 | Cambia de embudo (si hay más de uno) | Tablero con sus propias etapas |
+
+## 5. Conversaciones (bandeja unificada)
+
+| # | Haz esto | Debería pasar |
+|---|---|---|
+| 5.1 | Configuración → Canales → Canal de prueba → "Simular un mensaje entrante" con un teléfono nuevo | Se crea el contacto, llega a Conversaciones sin leer y el menú muestra el número |
+| 5.2 | Ábrela y responde | Tu respuesta queda en el hilo como enviada |
+| 5.3 | Simula otro mensaje del mismo teléfono | Sigue en la misma conversación |
+| 5.4 | Cierra la conversación | Sale de la bandeja abierta; se reabre si el cliente vuelve a escribir |
+| 5.5 | En la ficha de un contacto, sección Conversaciones → "Escribir por" | Abre una conversación nueva con ese contacto |
+
+WhatsApp y correo reales necesitan una cuenta conectada (ver README →
+*Conectar canales*).
+
+## 6. Agenda y tareas
+
+| # | Haz esto | Debería pasar |
+|---|---|---|
+| 6.1 | Agenda → agenda una cita para un contacto | Aparece en el día; el menú cuenta las citas de hoy |
+| 6.2 | Muévela de hora | Cambia en la agenda |
+| 6.3 | Tareas → marca una como hecha | Sale de pendientes; las vencidas se ven en rojo |
+
+## 7. Captura: formularios, reservas y páginas
+
+Estas direcciones son públicas: ábrelas en una ventana de incógnito.
+
+| # | Haz esto | Debería pasar |
+|---|---|---|
+| 7.1 | <http://localhost:3000/f/financial-freedom/cotizacion-web> y llénalo | "Gracias"; en el CRM aparece el contacto con origen "Formulario: Cotización web" |
+| 7.2 | Llena el formulario otra vez con el mismo correo | No duplica el contacto: actualiza el existente |
+| 7.3 | <http://localhost:3000/r/financial-freedom/asesoria-inicial> y reserva | Solo ofrece horas libres; la cita aparece en la Agenda del asesor |
+| 7.4 | <http://localhost:3000/p/financial-freedom/seguro-de-vida> | La página con su formulario |
+| 7.5 | Captura → crea tu propio formulario y copia el código para incrustarlo | Te da el enlace y el `<iframe>` |
+
+## 8. Automatizaciones
+
+| # | Haz esto | Debería pasar |
+|---|---|---|
+| 8.1 | Abre "Bienvenida al primer mensaje" (activa) | Ves sus pasos y los contactos que pasaron por ella |
+| 8.2 | Simula un mensaje de un teléfono nuevo (paso 5.1) | Llega la respuesta automática en la conversación |
+| 8.3 | Crea una desde una receta, actívala y provoca su disparador | Aparece una ejecución "En curso" o "Completada" |
+| 8.4 | Una con "Esperar 1 minuto" | El paso siguiente corre solo después del minuto |
+| 8.5 | Saca a un contacto de una ejecución en curso | Queda detenida |
+
+## 9. Campañas
+
+| # | Haz esto | Debería pasar |
+|---|---|---|
+| 9.1 | Nueva campaña por el Canal de prueba, etiqueta "web", mensaje con `{{nombre}}` | Borrador; arriba dice "2 contactos" |
+| 9.2 | Confirmar envío → Enviar ahora; espera y recarga | "Enviada", 2 de 2; en Conversaciones están los mensajes con el nombre de cada uno |
+| 9.3 | Simula una respuesta de uno de ellos (paso 5.1) | La campaña cuenta 1 respuesta |
+| 9.4 | Duplica, programa para mañana y "Detener envío" | Cancelada; nadie recibió nada |
+| 9.5 | Campaña por WhatsApp con un nombre de plantilla inválido → Confirmar | Te dice qué está mal y no envía |
+
+## 10. Productos, pólizas y comisiones (Financial Freedom)
+
+| # | Haz esto | Debería pasar |
+|---|---|---|
+| 10.1 | Productos → abre uno y revisa su tabla de comisión por año | Porcentajes de los años 1 a 5 |
+| 10.2 | Pólizas → Registrar póliza: elige cliente, producto, prima y fecha | El asesor se pone solo (el responsable del cliente); se calcula la comisión |
+| 10.3 | Sube el PDF de una póliza | Se adjunta y se puede abrir |
+| 10.4 | En una póliza → "Depósitos de la aseguradora" → Registrar depósito | En Comisiones y cartera sube lo depositado y baja lo pendiente |
+| 10.5 | Entra como asesor | Ve sus pólizas, pero no las comisiones (no tiene ese permiso) |
+| 10.6 | En una póliza → "Dar de baja" | Queda caída o anulada y deja de sumar cartera; "Volver a vigente" la recupera |
+
+## 11. Configuración
+
+| # | Haz esto | Debería pasar |
+|---|---|---|
+| 11.1 | Campos → agrega un campo a Contactos (lista, fecha, sensible…) | Aparece en la ficha de todos los contactos |
+| 11.2 | Embudos → agrega una etapa y cambia su probabilidad | Se ve en el tablero y cambia el pronóstico |
+| 11.3 | Roles → crea un rol con alcance "Solo lo suyo" y pocos permisos | — |
+| 11.4 | Usuarios → agrega a alguien con ese rol y una clave inicial | Puede entrar con esa clave y solo ve lo que su rol permite |
+| 11.5 | Módulos → apaga "Seguros" | Desaparecen Pólizas y Comisiones; al encenderlo vuelven con todo |
+
+## 12. Venta de olú (planes, prueba y consola)
+
+| # | Haz esto | Debería pasar |
+|---|---|---|
+| 12.1 | En incógnito: <http://localhost:3000/precios> → Pruébalo gratis | Creas una empresa nueva; entras con 14 días de prueba y el aviso de confirmar correo |
+| 12.2 | En esa empresa, Plan y pago | Los 3 planes; pagar pide confirmar el correo (y Stripe configurado) |
+| 12.3 | Con tu usuario: <http://localhost:3000/plataforma> | Lista de empresas; abre la nueva y pásala a Básico |
+| 12.4 | En la empresa nueva | Automatizaciones, Campañas y Módulos dicen "no vienen en tu plan"; no deja invitar un 4.º usuario |
+| 12.5 | En la consola, ponla "Suspendida" | La empresa solo puede ir a Plan y pago; sus formularios públicos dan 404 |
+| 12.6 | Vuelve a ponerla en prueba o bórrala | — |
+
+---
+
+## Lo que tiene GoHighLevel y olú todavía no
+
+olú ya cubre el corazón de GHL: contactos con campos propios, embudos,
+bandeja unificada (WhatsApp y correo), calendarios de reserva, formularios y
+páginas, automatizaciones, campañas, roles por empresa, multiempresa con
+consola de plataforma y cobro por suscripción. Falta:
+
+**Canales**
+- SMS y llamadas (con Twilio u otro proveedor): marcar, grabar, buzón de voz.
+- Mensajes de Facebook, Instagram y Google Business en la misma bandeja.
+
+**Constructores visuales**
+- Sitios y embudos de venta con arrastrar y soltar (hoy las páginas son una plantilla simple).
+- Correos con diseño (bloques, imágenes, botones); hoy son de texto.
+- Automatizaciones en un lienzo con ramas "si / si no" (hoy son una lista de pasos con condiciones que detienen).
+- Encuestas y cuestionarios de varios pasos.
+
+**Ventas y cobros a clientes**
+- Facturas, cotizaciones, links de pago y suscripciones para los clientes de cada empresa.
+- Documentos y contratos con firma electrónica.
+
+**Marketing**
+- Reseñas: pedir reseñas de Google y responderlas.
+- Planificador de redes sociales.
+
+**Otros**
+- Reportes: atribución por origen, embudo, actividad por persona, llamadas, campañas.
+- Membresías y cursos.
+- Marca blanca para agencias (dominio y logo propios por cliente) y "snapshots" para copiar una cuenta completa.
+- App móvil.
+- IA: respuestas automáticas en las conversaciones y bots de calificación.

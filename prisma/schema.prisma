@@ -63,6 +63,8 @@ model Empresa {
   suscripcion      Suscripcion?
   campanas         Campana[]
   destinatarios    DestinatarioCampana[]
+  listas           ListaContactos[]
+  importaciones    Importacion[]
 }
 
 /// Persona que inicia sesion. Es global: una misma persona puede pertenecer a
@@ -113,6 +115,8 @@ model Membresia {
   polizas            Poliza[]
   cobrosRegistrados  CobroComision[]
   campanas           Campana[]
+  listas             ListaContactos[]
+  importaciones      Importacion[]
 
   @@unique([empresaId, usuarioId])
   @@index([usuarioId])
@@ -200,6 +204,10 @@ model Contacto {
   bajaCorreoEn   DateTime?
   bajaWhatsappEn DateTime?
 
+  /// Si llegó en una importación (para poder deshacerla).
+  importacionId String?
+  importacion   Importacion? @relation(fields: [importacionId], references: [id], onDelete: SetNull)
+
   oportunidades  Oportunidad[]
   actividades    Actividad[]
   conversaciones Conversacion[]
@@ -210,6 +218,7 @@ model Contacto {
   campanas       DestinatarioCampana[]
 
   @@index([empresaId, propietarioId])
+  @@index([importacionId])
   @@index([empresaId, email])
 }
 
@@ -883,4 +892,50 @@ model DestinatarioCampana {
   @@unique([campanaId, contactoId])
   @@index([campanaId, estado])
   @@index([conversacionId])
+}
+
+/// Lista inteligente: un filtro de contactos guardado con nombre. Se recalcula
+/// cada vez que se abre, así que siempre está al día.
+model ListaContactos {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  nombre String
+  /// FiltroContactos (src/contactos/filtros.ts).
+  filtro Json   @default("{}")
+  /// Compartida: la ve todo el equipo (cada quien con su alcance). Si no, solo quien la creó.
+  compartida Boolean @default(true)
+
+  autorId String?
+  autor   Membresia? @relation(fields: [autorId], references: [id], onDelete: SetNull)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  @@index([empresaId, nombre])
+}
+
+/// Una carga de contactos desde un archivo CSV.
+model Importacion {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  archivo      String
+  creados      Int     @default(0)
+  actualizados Int     @default(0)
+  omitidos     Int     @default(0)
+  /// [{ fila, motivo }] de las filas que no entraron (las primeras 200).
+  errores      Json    @default("[]")
+  deshechaEn   DateTime?
+
+  autorId String?
+  autor   Membresia? @relation(fields: [autorId], references: [id], onDelete: SetNull)
+
+  creadoEn DateTime @default(now())
+
+  contactos Contacto[]
+
+  @@index([empresaId, creadoEn])
 }

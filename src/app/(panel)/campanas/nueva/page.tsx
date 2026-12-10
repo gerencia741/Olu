@@ -20,7 +20,7 @@ export default async function NuevaCampana() {
       <p className="subtitulo">Se guarda como borrador. Antes de enviarla ves a cuántos contactos llega.</p>
       <div className="panel relleno">
         <Editor
-          inicial={{ nombre: '', canalId: '', asunto: '', texto: '', plantilla: '', idioma: 'es', parametros: [], segmento: { etiquetas: [], origen: null, responsableId: null } }}
+          inicial={{ nombre: '', canalId: '', asunto: '', texto: '', plantilla: '', idioma: 'es', parametros: [], segmento: { etiquetas: [], origen: null, responsableId: null, listaId: null } }}
           opciones={opciones}
           accion={guardar.bind(null, null)}
         />

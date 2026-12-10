@@ -60,6 +60,9 @@ Una empresa nueva arranca desde una **plantilla por industria**
     src/app/api/canales/  webhook de WhatsApp y lectura programada del correo
     src/automatizaciones/ reglas (disparadores, pasos, validación) y recetas listas
     src/campanas/         reglas de campañas: segmento, destinatarios, bajas y métricas
+    src/contactos/        filtros de contactos y reglas para importar un CSV
+    src/nucleo/csv.ts     leer y escribir CSV (Excel en español, sin fórmulas)
+    src/lib/datos/listas.ts, importar.ts  listas, lote, exportar, duplicados e importación
     src/lib/datos/automatizaciones.ts  motor: emitir eventos y correr los pasos
     src/captura/       campos de formulario, bloques de página y antispam
     src/app/f, r, p/   formularios, reservas y páginas públicas (sin sesión)
@@ -305,6 +308,41 @@ Con `AUTOMATIZACIONES_PROCESO=apagado`, `CORREO_PROCESO=apagado` y
    con variables) a segmentos de contactos, programados o al instante, por
    lotes; bajas con un clic o respondiendo BAJA; métricas de envío, entrega,
    lectura, respuestas y bajas.
+10. **Base de contactos** ✓: importar desde CSV/Excel con columnas que se
+   reconocen solas y sin duplicar (por correo o teléfono), historial y
+   *deshacer*; exportar a CSV (con permiso y auditoría); filtros y listas
+   guardadas (propias o del equipo) que también sirven como público de una
+   campaña; acciones en lote (etiquetar, quitar etiqueta, cambiar responsable,
+   eliminar); detectar y fusionar duplicados.
+
+## Contactos: importar, exportar y listas
+
+- **Importar** (*Contactos → Importar*, permiso *Importar*): sube un CSV
+  (desde Excel: *Guardar como → CSV UTF-8*; también se aceptan los CSV con
+  punto y coma y los de Windows-1252). Las columnas se reconocen por nombre en
+  español o inglés y por los campos propios de la empresa; puedes cambiarlas.
+  Antes de importar, *Revisar* dice cuántos entran nuevos, cuántos se
+  completan y qué filas tienen problemas (correo inválido, fecha que no
+  existe, repetida en el archivo…). Un contacto que ya existe (mismo correo, o
+  los mismos 9 últimos dígitos del teléfono) no se duplica: se completa solo
+  lo que le falta y se suman las etiquetas; nunca se borra lo que tenía. Si
+  está a cargo de alguien fuera de tu alcance, no se toca. Hasta 5.000 filas
+  por archivo. *Deshacer* borra los contactos que creó esa importación
+  (menos los que ya tienen pólizas). Las automatizaciones de *contacto nuevo*
+  solo corren si marcas la casilla.
+- **Exportar** (permiso *Exportar*): descarga en CSV los contactos del filtro
+  actual que tu rol puede ver; los campos sensibles solo salen si puedes
+  verlos. Punto y coma para Excel en español (`?sep=coma` para otros
+  programas). Las celdas que empiezan con = + - @ se protegen para que Excel
+  no las ejecute como fórmula. Cada exportación queda en la auditoría.
+- **Listas**: cualquier filtro (etiquetas, origen, responsable, fechas, si
+  tiene correo o teléfono, oportunidades) se guarda como lista, para ti o para
+  todo el equipo. En una campaña se elige la lista como público; se usa el
+  filtro tal como esté al enviar.
+- **Duplicados** (permiso *Eliminar*): agrupa los contactos con el mismo
+  correo o teléfono. Al fusionar, oportunidades, historial, conversaciones,
+  citas, formularios, pólizas y campañas pasan al principal; se completan sus
+  datos vacíos, se suman las etiquetas y se respeta cualquier baja.
 
 ## Conectar canales
 

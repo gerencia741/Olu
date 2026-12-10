@@ -9,6 +9,7 @@ import { emitir } from './automatizaciones.ts';
 import { citasDeContacto } from './agenda.ts';
 import { polizasDeContacto } from './polizas.ts';
 import type { Evento } from '@/automatizaciones/reglas.ts';
+import { whereFiltro, type FiltroContactos } from '@/contactos/filtros.ts';
 
 export interface FilaContacto {
   id: string;
@@ -22,32 +23,26 @@ export interface FilaContacto {
   campos: Valores;
 }
 
-export async function listarContactos(ctx: Contexto, busqueda: string) {
+export const POR_PAGINA = 50;
+
+/** Contactos que ve este usuario, con el filtro de la lista y por páginas. */
+export async function listarContactos(ctx: Contexto, filtro: FiltroContactos, pagina = 1) {
   return enEmpresa(ctx, async (tx) => {
     const defs = await definicionesVisibles(ctx, tx, 'CONTACTO');
-    const q = busqueda.trim();
-    const filas = await tx.contacto.findMany({
-      where: {
-        ...(await filtroResponsable(ctx, tx)),
-        ...(q
-          ? {
-              OR: [
-                { nombres: { contains: q, mode: 'insensitive' } },
-                { apellidos: { contains: q, mode: 'insensitive' } },
-                { email: { contains: q, mode: 'insensitive' } },
-                { telefono: { contains: q } },
-                { etiquetas: { has: q } },
-              ],
-            }
-          : {}),
-      },
-      include: {
-        propietario: { select: { usuario: { select: { nombre: true } } } },
-        _count: { select: { oportunidades: { where: { estado: 'ABIERTA' } } } },
-      },
-      orderBy: [{ actualizadoEn: 'desc' }],
-      take: 200,
-    });
+    const where = { ...(await filtroResponsable(ctx, tx)), ...whereFiltro(filtro, ctx.empresa.zonaHoraria) };
+    const [total, filas] = await Promise.all([
+      tx.contacto.count({ where }),
+      tx.contacto.findMany({
+        where,
+        include: {
+          propietario: { select: { usuario: { select: { nombre: true } } } },
+          _count: { select: { oportunidades: { where: { estado: 'ABIERTA' } } } },
+        },
+        orderBy: [{ actualizadoEn: 'desc' }, { id: 'asc' }],
+        skip: (Math.max(1, pagina) - 1) * POR_PAGINA,
+        take: POR_PAGINA,
+      }),
+    ]);
     const contactos: FilaContacto[] = filas.map((c) => ({
       id: c.id,
       nombre: `${c.nombres} ${c.apellidos}`.trim(),
@@ -59,7 +54,7 @@ export async function listarContactos(ctx: Contexto, busqueda: string) {
       abiertas: c._count.oportunidades,
       campos: recortar(c.campos, defs),
     }));
-    return { defs, contactos };
+    return { defs, contactos, total };
   });
 }
 

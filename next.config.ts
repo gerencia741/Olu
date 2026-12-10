@@ -5,6 +5,8 @@ const produccion = process.env.NODE_ENV === 'production';
 const config: NextConfig = {
   serverExternalPackages: ['@prisma/client', 'bcryptjs', 'pdfjs-dist'],
   poweredByHeader: false,
+  // Importar contactos manda el CSV entero (hasta 5.000 filas) a una acción del servidor.
+  experimental: { serverActions: { bodySizeLimit: '10mb' } },
   async headers() {
     return [
       {

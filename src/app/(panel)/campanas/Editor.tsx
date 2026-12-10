@@ -10,11 +10,12 @@ export interface ValoresCampana {
   plantilla: string;
   idioma: string;
   parametros: string[];
-  segmento: { etiquetas: string[]; origen: string | null; responsableId: string | null };
+  segmento: { etiquetas: string[]; origen: string | null; responsableId: string | null; listaId: string | null };
 }
 
 export interface OpcionesEditor {
   canales: { id: string; nombre: string; tipo: string }[];
+  listas: { id: string; nombre: string }[];
   etiquetas: string[];
   origenes: string[];
   responsables: { id: string; nombre: string }[];
@@ -103,6 +104,20 @@ export function Editor({
       <fieldset className="lineas">
         <legend>A quiénes</legend>
         <p className="nota">Sin filtros, llega a todos los contactos que puedes ver. Nunca a quienes pidieron no recibir campañas.</p>
+        {opciones.listas.length > 0 && (
+          <div className="campo">
+            <label htmlFor="c-lista">Lista guardada</label>
+            <select id="c-lista" name="listaId" defaultValue={inicial.segmento.listaId ?? ''}>
+              <option value="">Ninguna</option>
+              {opciones.listas.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.nombre}
+                </option>
+              ))}
+            </select>
+            <small>Se usa el filtro de la lista tal como esté al enviar. Los filtros de abajo se suman.</small>
+          </div>
+        )}
         {opciones.etiquetas.length > 0 && (
           <div className="campo">
             <span className="etiqueta-grupo">Con estas etiquetas (todas)</span>

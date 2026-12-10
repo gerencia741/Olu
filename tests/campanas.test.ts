@@ -24,9 +24,9 @@ const c = (id: string, email: string | null, telefono: string | null, baja: { co
 
 test('el segmento se lee con cuidado y se vuelve filtro', () => {
   const s = leerSegmento({ etiquetas: ['VIP', ' VIP ', '', 3], origen: ' Web ', responsableId: '' });
-  assert.deepEqual(s, { etiquetas: ['VIP'], origen: 'Web', responsableId: null });
+  assert.deepEqual(s, { etiquetas: ['VIP'], origen: 'Web', responsableId: null, listaId: null });
   assert.deepEqual(filtroSegmento(s), { etiquetas: { hasEvery: ['VIP'] }, origen: 'Web' });
-  assert.deepEqual(leerSegmento('basura'), { etiquetas: [], origen: null, responsableId: null });
+  assert.deepEqual(leerSegmento('basura'), { etiquetas: [], origen: null, responsableId: null, listaId: null });
   assert.equal(describirSegmento(leerSegmento({})), 'Todos los contactos');
   assert.match(describirSegmento(s), /etiqueta VIP.*Web/);
 });
