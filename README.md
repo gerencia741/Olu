@@ -51,7 +51,8 @@ Una empresa nueva arranca desde una **plantilla por industria**
 
 ## Estructura
 
-    src/nucleo/        lógica pura y probada: campos, permisos, plantillas, equipos
+    src/nucleo/        lógica pura y probada: campos, permisos, plantillas, equipos,
+                       horarios y espacios libres de la agenda (agenda.ts)
     src/lib/db.ts      única puerta a la base (conEmpresa / comoSistema)
     src/lib/contexto.ts  quién pide, en qué empresa, con qué permisos
     src/lib/datos/     modelos de vista por entidad (aquí se recorta lo confidencial)
@@ -60,6 +61,8 @@ Una empresa nueva arranca desde una **plantilla por industria**
     src/app/api/canales/  webhook de WhatsApp y lectura programada del correo
     src/automatizaciones/ reglas (disparadores, pasos, validación) y recetas listas
     src/lib/datos/automatizaciones.ts  motor: emitir eventos y correr los pasos
+    src/captura/       campos de formulario, bloques de página y antispam
+    src/app/f, r, p/   formularios, reservas y páginas públicas (sin sesión)
     src/modulos/seguros/  motor de comisiones y lectura de PDF (por conectar)
     prisma/            esquema, migraciones (incluida la de RLS) y semilla
     tests/             pruebas sin base; tests/db/ pruebas contra Postgres
@@ -106,7 +109,7 @@ Usuarios de la semilla (clave `Cambiar123*`):
 | vendedor1@ / vendedor2@autosdelvalle.test | Autos del Valle (demo) | Vendedor |
 
 ```bash
-npm test          # campos personalizados, fechas y motor de seguros
+npm test          # campos, fechas, agenda, captura y motor de seguros
 npm run test:db   # aislamiento entre empresas (necesita db:servidor)
 ```
 
@@ -139,7 +142,13 @@ npm run test:db   # aislamiento entre empresas (necesita db:servidor)
    tarea, asignar o repartir responsable, etiquetas, crear o mover
    oportunidad y nota en el historial. Recetas listas para empezar y registro
    de cada contacto que la recorre.
-5. Agenda, formularios y páginas de captura
+5. **Agenda, formularios y páginas de captura** ✓: citas por contacto y una
+   agenda semanal (propia o del equipo); calendarios de reserva en línea con
+   horario, aviso mínimo, margen y reparto entre varias personas; formularios
+   con campos del CRM (incluidos los propios) que se pueden incrustar en otra
+   web; páginas de captura armadas por bloques. Nuevos disparadores *se llenó
+   un formulario* y *se agendó una cita*, y el paso *esperar hasta antes o
+   después de la cita* (receta *Confirmación y recordatorio de cita*).
 6. Módulos por industria (seguros: comisiones, cartera y PDF)
 7. Venta del software: alta de clientes, planes y cobro
 
@@ -178,3 +187,34 @@ activarlas corren con cada evento nuevo, no con lo que ya pasó.
   3 niveles, para que no se llamen en círculo.
 - Si un paso falla (un canal desactivado, una etapa borrada) la ejecución
   queda *Falló* con el motivo; desde la página se puede sacar a un contacto.
+
+## Agenda y captura
+
+En *Captura* (quien puede configurar) se crean formularios, páginas y
+calendarios de reserva. Cada uno tiene una dirección pública con el
+identificador de la empresa:
+
+| Qué | Dirección |
+|---|---|
+| Reserva en línea | `/r/<empresa>/<calendario>` |
+| Formulario | `/f/<empresa>/<formulario>` (`?incrustado=1` para ponerlo en un `<iframe>`) |
+| Página de captura | `/p/<empresa>/<página>` (solo si está publicada) |
+
+- Quien llena un formulario o reserva se busca en el CRM por correo o
+  teléfono. Si ya existe, solo se completan los datos vacíos y se agregan
+  etiquetas: nunca se sobrescribe lo que el equipo escribió. Si es nuevo, queda
+  a cargo del responsable del formulario (o de quien atiende la cita).
+- Las reservas se reparten entre las personas del calendario que estén libres,
+  a quien tenga menos citas ese día. Dos personas no pueden tomar el mismo
+  espacio: la reserva se hace con un candado por empresa en la base.
+- Antispam: un sello firmado con `SESSION_SECRET` rechaza envíos hechos en
+  menos de 2 s o con la página abierta más de 24 h; un campo oculto atrapa a
+  los robots; y cada IP puede enviar 8 veces cada 10 min a un mismo destino.
+  Ese límite vive en la memoria de cada servidor: con varios servidores
+  conviene repetirlo en el balanceador. La IP se toma de `X-Forwarded-For`,
+  así que el proxy de delante debe reemplazar ese encabezado, no añadirle.
+- Las páginas solo aceptan enlaces `https:`, `mailto:`, `tel:` o rutas del
+  mismo sitio, e imágenes `https:`; el texto se muestra como texto, nunca como
+  HTML.
+- Los campos confidenciales que pide un formulario se guardan como cualquier
+  otro; en las respuestas solo los ve quien puede ver datos sensibles.

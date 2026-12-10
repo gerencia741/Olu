@@ -6,6 +6,7 @@ import { historial, registrarEvento } from './actividades.ts';
 import { conversacionesDeContacto } from './conversaciones.ts';
 import { canalesActivos } from './canales.ts';
 import { emitir } from './automatizaciones.ts';
+import { citasDeContacto } from './agenda.ts';
 import type { Evento } from '@/automatizaciones/reglas.ts';
 
 export interface FilaContacto {
@@ -79,6 +80,7 @@ export async function cargarContacto(ctx: Contexto, id: string) {
       responsables: await responsablesAsignables(ctx, tx),
       actividades: await historial(ctx, tx, { contactoId: id }),
       conversaciones: await conversacionesDeContacto(tx, id),
+      citas: await citasDeContacto(tx, id),
       canales: await canalesActivos(tx),
       contacto: {
         id: c.id,

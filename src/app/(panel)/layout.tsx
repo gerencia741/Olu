@@ -2,6 +2,7 @@ import { exigirContexto, puede } from '@/lib/contexto.ts';
 import { empresasDelUsuario } from '@/lib/datos/configuracion.ts';
 import { contarMisTareas } from '@/lib/datos/actividades.ts';
 import { contarNoLeidas } from '@/lib/datos/conversaciones.ts';
+import { contarCitasHoy } from '@/lib/datos/agenda.ts';
 import { plantillaDe } from '@/nucleo/plantillas.ts';
 import { cambiarEmpresa, salir } from '../login/acciones.ts';
 import { Nav, type Enlace } from './nav.tsx';
@@ -9,10 +10,11 @@ import { Logotipo } from '@/componentes/Logo.tsx';
 
 export default async function LayoutPanel({ children }: { children: React.ReactNode }) {
   const ctx = await exigirContexto();
-  const [empresas, tareas, noLeidas] = await Promise.all([
+  const [empresas, tareas, noLeidas, citasHoy] = await Promise.all([
     empresasDelUsuario(ctx),
     contarMisTareas(ctx),
     contarNoLeidas(ctx),
+    contarCitasHoy(ctx),
   ]);
 
   const enlaces: Enlace[] = [
@@ -20,10 +22,13 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
     { href: '/conversaciones', texto: 'Conversaciones', cuenta: noLeidas, alerta: noLeidas > 0, descripcion: `${noLeidas} sin leer` },
     { href: '/contactos', texto: 'Contactos' },
     { href: '/oportunidades', texto: 'Oportunidades' },
+    { href: '/agenda', texto: 'Agenda', cuenta: citasHoy, descripcion: `${citasHoy} cita${citasHoy === 1 ? '' : 's'} hoy` },
     { href: '/tareas', texto: 'Tareas', cuenta: tareas.pendientes, alerta: tareas.vencidas > 0 },
     { href: '/productos', texto: 'Productos' },
   ];
-  if (puede(ctx, 'CONFIGURAR')) enlaces.push({ href: '/automatizaciones', texto: 'Automatizaciones' });
+  if (puede(ctx, 'CONFIGURAR')) {
+    enlaces.push({ href: '/captura', texto: 'Captura' }, { href: '/automatizaciones', texto: 'Automatizaciones' });
+  }
   if (puede(ctx, 'CONFIGURAR') || puede(ctx, 'USUARIOS')) {
     enlaces.push({ href: '/configuracion', texto: 'Configuración' });
   }

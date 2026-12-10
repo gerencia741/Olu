@@ -256,3 +256,121 @@ a.enlace-tarjeta:hover { border-color: var(--primario); }
 .etiqueta.estado-FALLIDA { background: #fdeae3; color: var(--alerta); }
 .etiqueta.estado-ESPERANDO, .etiqueta.estado-EN_CURSO { background: var(--primario-suave); color: var(--primario); }
 .etiqueta.estado-DETENIDA { background: #fff4d6; color: #8a5a00; }
+
+/* --- Agenda --------------------------------------------------------------- */
+.barra-agenda { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.barra-agenda .segmentos { margin-bottom: 0; }
+.semana { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+.semana a { text-decoration: none; padding: 4px 10px; border-radius: 7px; border: 1px solid var(--borde); background: var(--superficie); font-weight: 500; }
+.semana-agenda { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; align-items: start; }
+.dia-agenda { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 10px; min-height: 140px; }
+.dia-agenda.hoy { border-color: var(--primario); box-shadow: 0 0 0 1px var(--primario); }
+.dia-agenda h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--texto-suave); display: flex; justify-content: space-between; }
+.dia-agenda h2 span { color: var(--texto); font-size: 16px; }
+.dia-agenda .vacio { padding: 12px 0; }
+.citas { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cita { border-left: 3px solid var(--primario); background: var(--primario-suave); border-radius: 6px; padding: 6px 8px; font-size: 13px; }
+.cita.REALIZADA { border-color: var(--exito); background: #eef8f2; }
+.cita.NO_ASISTIO { border-color: #c08400; background: #fff8e6; }
+.cita.CANCELADA { border-color: var(--borde); background: #f3f2f4; color: var(--texto-suave); }
+.cita.CANCELADA strong { text-decoration: line-through; }
+.hora-cita { font-weight: 600; font-variant-numeric: tabular-nums; display: flex; gap: 6px; flex-wrap: wrap; }
+.hora-cita span { color: var(--texto-suave); font-weight: 500; }
+.cuerpo-cita strong { display: block; word-break: break-word; }
+.cuerpo-cita .etiqueta { margin: 2px 4px 2px 0; font-size: 11px; }
+.notas-cita { margin: 4px 0 0; white-space: pre-wrap; color: var(--texto-suave); }
+.acciones-cita { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; align-items: baseline; }
+.acciones-cita form { margin: 0; }
+.acciones-cita button.enlace, .mover-cita summary { font-size: 12px; }
+.mover-cita summary { cursor: pointer; color: var(--primario); }
+.mover-cita[open] { flex-basis: 100%; }
+.peligro-texto { color: var(--alerta) !important; }
+.formulario.compacto { gap: 6px; margin-top: 6px; }
+.formulario.compacto .fila-acciones { margin: 0; }
+.etiqueta.estado-cita-REALIZADA { background: #e3f5ec; color: var(--exito); }
+.etiqueta.estado-cita-NO_ASISTIO { background: #fff4d6; color: #8a5a00; }
+.etiqueta.estado-cita-CANCELADA { background: #eceef1; color: var(--texto-suave); }
+section > .citas { margin-bottom: 10px; }
+@media (max-width: 1100px) { .semana-agenda { grid-template-columns: 1fr; } .dia-agenda { min-height: 0; } }
+
+/* --- Captura (panel) ---------------------------------------------------------- */
+.fila-acciones-arriba { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 6px 0 14px; flex-wrap: wrap; }
+.fila-acciones-arriba p { margin: 0; font-size: 14px; }
+.fila-botones { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.fila-botones form { margin: 0; }
+.enlace-publico { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 10px 12px; margin-bottom: 18px; }
+.fila-enlace { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.fila-enlace code { flex: 1; min-width: 200px; background: #f3f0f5; padding: 6px 10px; border-radius: 6px; font-size: 13px; overflow-wrap: anywhere; }
+.fila-enlace .boton { padding: 7px 14px; }
+.enlace-publico details { margin-top: 8px; }
+.enlace-publico summary { cursor: pointer; font-size: 13px; color: var(--primario); }
+.pareja.cuatro { grid-template-columns: repeat(4, 1fr); }
+fieldset.horario table { width: auto; }
+fieldset.horario th, fieldset.horario td { padding: 4px 12px 4px 0; border: 0; text-align: left; font-weight: 500; white-space: nowrap; }
+fieldset.horario input[type="time"] { width: auto; }
+.campos-formulario ol { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+.campos-formulario li { display: grid; grid-template-columns: minmax(0, 1fr) max-content 7em; grid-template-areas: "etiqueta casilla acciones" "tipo tipo tipo"; gap: 2px 12px; align-items: center; background: var(--fondo); border-radius: 8px; padding: 6px 8px; }
+.campos-formulario li > input { grid-area: etiqueta; width: 100%; min-width: 0; }
+.campos-formulario li > .tenue { grid-area: tipo; font-size: 12px; padding-left: 2px; }
+.campos-formulario li > .casilla-texto { grid-area: casilla; }
+.campos-formulario li > .acciones-paso { grid-area: acciones; justify-self: end; }
+.envios { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.envios li { padding: 10px 14px; }
+.envios header { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.envios dl { margin: 0; display: grid; gap: 4px; font-size: 13px; }
+.envios dl div { display: grid; grid-template-columns: 140px 1fr; gap: 8px; }
+.envios dt { color: var(--texto-suave); }
+.envios dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 900px) { .pareja.cuatro { grid-template-columns: 1fr 1fr; } }
+
+/* --- Páginas públicas (formularios, reservas, páginas de captura) -------------- */
+.publico { min-height: 100vh; background: var(--olu-crema); padding: 40px 16px; }
+.publico.incrustado { background: transparent; padding: 0; min-height: 0; }
+.publico.sin-fondo { background: #fff; padding: 0; }
+.tarjeta-publica { max-width: 520px; margin: 0 auto; background: var(--superficie); border-radius: 16px; box-shadow: var(--sombra); padding: 28px; }
+.tarjeta-publica.ancha { max-width: 720px; }
+.incrustado .tarjeta-publica { box-shadow: none; padding: 4px; max-width: none; }
+.tarjeta-publica h1 { margin: 0 0 4px; font-size: 26px; }
+.empresa-publica { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--texto-suave); text-transform: uppercase; letter-spacing: 0.05em; }
+.intro { color: var(--texto-suave); white-space: pre-wrap; }
+.formulario-publico { display: grid; gap: 14px; }
+.formulario-publico h2 { margin: 0; font-size: 22px; }
+.formulario-publico .intro { margin: -6px 0 0; }
+.formulario-publico .campo { display: grid; gap: 4px; }
+.formulario-publico fieldset.campo { border: 0; padding: 0; margin: 0; }
+.formulario-publico legend { font-weight: 600; margin-bottom: 4px; }
+.formulario-publico button[type="submit"] { justify-self: start; padding: 11px 22px; font-size: 16px; }
+.trampa { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.gracias { text-align: center; padding: 24px 8px; font-size: 17px; }
+.gracias h2 { margin-top: 0; }
+.elegido { font-weight: 600; background: var(--primario-suave); padding: 10px 12px; border-radius: 8px; margin: 0; }
+.elegido::first-letter, .horarios h3::first-letter { text-transform: uppercase; }
+.elegido .enlace { margin-left: 8px; }
+.horarios { margin-top: 18px; }
+.horarios .semana { justify-content: space-between; margin-bottom: 8px; }
+.horarios h3 { font-size: 15px; margin: 18px 0 8px; }
+.espacios { display: flex; flex-wrap: wrap; gap: 8px; }
+.espacios button { min-width: 84px; font-variant-numeric: tabular-nums; }
+.espacios button:hover { border-color: var(--primario); color: var(--primario); }
+
+.pagina-captura { --color-pagina: #4b2c7e; --texto-sobre-color: #fff; max-width: 100%; }
+.bloque-encabezado { background: var(--color-pagina); color: var(--texto-sobre-color); padding: 64px 24px; display: flex; gap: 32px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.bloque-encabezado > div { max-width: 620px; }
+.bloque-encabezado .empresa-publica { color: inherit; opacity: 0.8; }
+.bloque-encabezado h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.1; margin: 0 0 14px; }
+.bloque-encabezado p { font-size: 19px; margin: 0; opacity: 0.92; white-space: pre-wrap; }
+.bloque-encabezado img { max-width: min(380px, 100%); border-radius: 14px; }
+.bloque-texto, .bloque-lista, .bloque-formulario, .bloque-imagen, .bloque-boton { max-width: 720px; margin: 40px auto; padding: 0 20px; }
+.bloque-texto h2, .bloque-lista h2 { font-size: 26px; }
+.bloque-texto p { font-size: 17px; white-space: pre-wrap; }
+.bloque-lista ul { list-style: none; padding: 0; display: grid; gap: 10px; }
+.bloque-lista li { font-size: 17px; padding-left: 32px; position: relative; }
+.bloque-lista li::before { content: '✓'; position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--color-pagina); color: var(--texto-sobre-color); display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+.bloque-imagen { margin-top: 24px; margin-bottom: 24px; }
+.bloque-imagen img { width: 100%; border-radius: 14px; display: block; }
+.bloque-formulario .formulario-publico { background: var(--olu-crema); padding: 28px; border-radius: 16px; }
+.bloque-formulario button[type="submit"], .boton-pagina { background: var(--color-pagina); color: var(--texto-sobre-color); border-color: var(--color-pagina); }
+.bloque-boton { text-align: center; }
+.boton-pagina { display: inline-block; padding: 14px 28px; border-radius: 999px; font-size: 18px; font-weight: 600; text-decoration: none; border: 1px solid; }
+.pie-pagina-captura { text-align: center; padding: 28px; color: var(--texto-suave); font-size: 13px; border-top: 1px solid var(--borde); margin-top: 48px; }
+.vista-previa > .aviso { margin: 0; border-radius: 0; text-align: center; }

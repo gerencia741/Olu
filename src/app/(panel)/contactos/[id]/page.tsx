@@ -11,6 +11,8 @@ import { NuevaConversacion } from '../../conversaciones/NuevaConversacion.tsx';
 import { IconoCanal } from '../../conversaciones/IconoCanal.tsx';
 import { iniciar } from '../../conversaciones/acciones.ts';
 import { haceCuanto } from '@/nucleo/fechas.ts';
+import { AgendarCita } from '../../agenda/AgendarCita.tsx';
+import { ListaCitas } from '../../agenda/ListaCitas.tsx';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +21,10 @@ export default async function FichaContacto({ params }: { params: Promise<{ id: 
   const ctx = await exigirContexto();
   const datos = await cargarContacto(ctx, id);
   if (!datos) notFound();
-  const { contacto: c, oportunidades, defs, responsables, actividades, conversaciones, canales } = datos;
+  const { contacto: c, oportunidades, defs, responsables, actividades, conversaciones, canales, citas } = datos;
+  const ahora = new Date();
+  const proximas = citas.filter((x) => x.fin >= ahora).reverse();
+  const pasadas = citas.filter((x) => x.fin < ahora);
 
   return (
     <>
@@ -100,6 +105,21 @@ export default async function FichaContacto({ params }: { params: Promise<{ id: 
                 </>
               )}
             </p>
+          )}
+
+          <h2>Citas</h2>
+          {proximas.length > 0 && <ListaCitas citas={proximas} zona={ctx.empresa.zonaHoraria} verContacto={false} verResponsable conFecha />}
+          <AgendarCita
+            contactoId={c.id}
+            responsables={responsables}
+            miMembresia={ctx.membresiaId}
+            tituloSugerido={`Reunión con ${c.nombres}`}
+          />
+          {pasadas.length > 0 && (
+            <details className="agregar">
+              <summary>Citas anteriores ({pasadas.length})</summary>
+              <ListaCitas citas={pasadas} zona={ctx.empresa.zonaHoraria} verContacto={false} verResponsable conFecha />
+            </details>
           )}
 
           <h2>Actividad</h2>

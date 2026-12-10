@@ -11,6 +11,7 @@ import {
   coincide,
   despuesDeEsperar,
   DISPARADORES,
+  momentoDeCita,
   esDisparador,
   PASO,
   PROFUNDIDAD_MAXIMA,
@@ -20,7 +21,7 @@ import {
   type Evento,
   type Paso,
 } from '@/automatizaciones/reglas.ts';
-import { diaLocal, localAUtc } from '@/nucleo/fechas.ts';
+import { diaLocal, localAUtc, mostrarFechaHora } from '@/nucleo/fechas.ts';
 import type { Estado } from '@/componentes/Formulario.tsx';
 
 const ACTIVAS = ['EN_CURSO', 'ESPERANDO'];
@@ -62,12 +63,13 @@ export async function emitir(
       });
       for (const e of eventos) {
         for (const a of candidatas.filter((c) => coincide(c.disparador, c.filtro, e))) {
+          const citaId = e.tipo === 'CITA_AGENDADA' ? e.citaId : null;
           const previa = await tx.ejecucionAutomatizacion.findFirst({
             where: {
               automatizacionId: a.id,
               contactoId: e.contactoId,
-              // Una sola vez en la vida, o al menos no dos a la vez.
-              ...(a.unaVezPorContacto ? {} : { estado: { in: ACTIVAS } }),
+              // Una sola vez en la vida; si no, una por cita, o al menos no dos a la vez.
+              ...(a.unaVezPorContacto ? {} : citaId ? { citaId } : { estado: { in: ACTIVAS } }),
             },
             select: { id: true },
           });
@@ -78,6 +80,7 @@ export async function emitir(
               automatizacionId: a.id,
               contactoId: e.contactoId,
               oportunidadId: e.tipo === 'OPORTUNIDAD_EN_ETAPA' ? e.oportunidadId : null,
+              citaId,
               pasos: a.pasos as object,
               proximaEn: new Date(),
               profundidad,
@@ -170,6 +173,7 @@ async function ejecutar(empresaId: string, id: string): Promise<void> {
         id: true,
         contactoId: true,
         oportunidadId: true,
+        citaId: true,
         pasos: true,
         paso: true,
         estado: true,
@@ -212,9 +216,37 @@ async function ejecutar(empresaId: string, id: string): Promise<void> {
       return;
     }
 
+    if (p.tipo === 'ESPERAR_CITA') {
+      const cita = ej.citaId
+        ? await comoEmpresa(empresaId, (tx) => tx.cita.findUnique({ where: { id: ej.citaId! }, select: { inicio: true, estado: true } }))
+        : null;
+      const ahora = new Date();
+      let corte: Resultado | null = null;
+      if (!cita) corte = { tipo: 'error', detalle: 'No hay cita: este paso solo sirve si la dispara «Se agenda una cita».' };
+      else if (cita.estado === 'CANCELADA') corte = { tipo: 'detenida', detalle: 'La cita se canceló.' };
+      else if (p.momento === 'ANTES' && cita.inicio <= ahora) corte = { tipo: 'detenida', detalle: 'La cita ya pasó.' };
+      if (corte) {
+        registro.push(nota(i, p.tipo, corte.tipo, corte.detalle));
+        const estado = corte.tipo === 'error' ? 'FALLIDA' : 'DETENIDA';
+        await guardar({ paso: i, estado, error: corte.tipo === 'error' ? corte.detalle : null, tomadaHasta: null, proximaEn: null, oportunidadId });
+        return;
+      }
+      const cuando = momentoDeCita(p, cita!.inicio);
+      if (cuando.getTime() > ahora.getTime() + 1000) {
+        // Se queda en este mismo paso: al despertar vuelve a mirar la cita (pudo moverse o cancelarse).
+        registro.push(nota(i, p.tipo, 'espera', `Hasta ${cuando.toISOString()}`));
+        await guardar({ paso: i, estado: 'ESPERANDO', proximaEn: cuando, tomadaHasta: null, oportunidadId });
+        return;
+      }
+      registro.push(nota(i, p.tipo, 'ok', 'Llegó el momento.'));
+      i++;
+      await guardar({ paso: i, estado: 'EN_CURSO', oportunidadId });
+      continue;
+    }
+
     let r: Resultado;
     try {
-      r = await correrPaso(empresaId, p, { contactoId: ej.contactoId, oportunidadId, desde: ej.creadoEn });
+      r = await correrPaso(empresaId, p, { contactoId: ej.contactoId, oportunidadId, citaId: ej.citaId, desde: ej.creadoEn });
     } catch (e) {
       r = { tipo: 'error', detalle: e instanceof Error ? e.message.slice(0, 300) : 'Error inesperado' };
     }
@@ -246,8 +278,8 @@ function nota(paso: number, tipo: string, resultado: Anotacion['resultado'], det
   return { paso, tipo, resultado, detalle, en: new Date().toISOString() };
 }
 
-async function datosContacto(tx: Tx, empresaId: string, contactoId: string) {
-  const [c, empresa] = await Promise.all([
+async function datosContacto(tx: Tx, empresaId: string, contactoId: string, citaId: string | null = null) {
+  const [c, empresa, cita] = await Promise.all([
     tx.contacto.findUnique({
       where: { id: contactoId },
       select: {
@@ -260,12 +292,22 @@ async function datosContacto(tx: Tx, empresaId: string, contactoId: string) {
       },
     }),
     tx.empresa.findUnique({ where: { id: empresaId }, select: { nombre: true, zonaHoraria: true } }),
+    citaId ? tx.cita.findUnique({ where: { id: citaId }, select: { inicio: true, lugar: true, responsable: { select: { usuario: { select: { nombre: true } } } } } }) : null,
   ]);
   if (!c) return null;
+  const zona = empresa?.zonaHoraria ?? 'America/Guayaquil';
   return {
     contacto: c,
-    zona: empresa?.zonaHoraria ?? 'America/Guayaquil',
+    zona,
     variables: {
+      ...(cita
+        ? {
+            cita_fecha: mostrarFechaHora(cita.inicio, zona, false),
+            cita_hora: new Intl.DateTimeFormat('es-EC', { timeZone: zona, timeStyle: 'short' }).format(cita.inicio),
+            cita_lugar: cita.lugar ?? '',
+            cita_con: cita.responsable?.usuario.nombre ?? '',
+          }
+        : {}),
       nombre: c.nombres,
       apellidos: c.apellidos,
       nombre_completo: `${c.nombres} ${c.apellidos}`.trim(),
@@ -279,13 +321,13 @@ const igual = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLo
 
 async function correrPaso(
   empresaId: string,
-  p: Exclude<Paso, { tipo: 'ESPERAR' }>,
-  e: { contactoId: string; oportunidadId: string | null; desde: Date },
+  p: Exclude<Paso, { tipo: 'ESPERAR' | 'ESPERAR_CITA' }>,
+  e: { contactoId: string; oportunidadId: string | null; citaId: string | null; desde: Date },
 ): Promise<Resultado> {
   const sistema = { empresaId, membresiaId: null };
 
   if (p.tipo === 'ENVIAR_MENSAJE') {
-    const d = await comoEmpresa(empresaId, (tx) => datosContacto(tx, empresaId, e.contactoId));
+    const d = await comoEmpresa(empresaId, (tx) => datosContacto(tx, empresaId, e.contactoId, e.citaId));
     if (!d) return { tipo: 'error', detalle: 'El contacto ya no existe.' };
     const r = await enviarAutomatico(empresaId, {
       contactoId: e.contactoId,
@@ -299,7 +341,7 @@ async function correrPaso(
   }
 
   return comoEmpresa(empresaId, async (tx): Promise<Resultado> => {
-    const d = await datosContacto(tx, empresaId, e.contactoId);
+    const d = await datosContacto(tx, empresaId, e.contactoId, e.citaId);
     if (!d) return { tipo: 'error', detalle: 'El contacto ya no existe.' };
     const { contacto } = d;
 
@@ -479,7 +521,7 @@ export async function listarAutomatizaciones(ctx: Contexto) {
 /** Lo que el editor necesita para los selectores. */
 export async function opcionesEditor(ctx: Contexto) {
   return enEmpresa(ctx, async (tx) => {
-    const [canales, etapas, personas] = await Promise.all([
+    const [canales, etapas, personas, formularios, calendarios] = await Promise.all([
       tx.canal.findMany({ where: { activo: true }, select: { id: true, nombre: true, tipo: true }, orderBy: { creadoEn: 'asc' } }),
       tx.etapa.findMany({
         select: { id: true, nombre: true, tipo: true, embudo: { select: { nombre: true } } },
@@ -490,9 +532,13 @@ export async function opcionesEditor(ctx: Contexto) {
         select: { id: true, usuario: { select: { nombre: true } } },
         orderBy: { usuario: { nombre: 'asc' } },
       }),
+      tx.formulario.findMany({ select: { id: true, nombre: true }, orderBy: { nombre: 'asc' } }),
+      tx.calendario.findMany({ select: { id: true, nombre: true }, orderBy: { nombre: 'asc' } }),
     ]);
     return {
       canales,
+      formularios,
+      calendarios,
       etapas: etapas.map((e) => ({ id: e.id, tipo: e.tipo, nombre: `${e.embudo.nombre} · ${e.nombre}` })),
       personas: personas.map((p) => ({ id: p.id, nombre: p.usuario.nombre })),
     };
@@ -552,6 +598,12 @@ async function referenciasValidas(tx: Tx, filtro: Record<string, unknown>, pasos
   const personas = new Set<string>();
   if (typeof filtro.canalId === 'string' && filtro.canalId) canales.add(filtro.canalId);
   if (typeof filtro.etapaId === 'string' && filtro.etapaId) etapas.add(filtro.etapaId);
+  if (typeof filtro.formularioId === 'string' && filtro.formularioId) {
+    if (!(await tx.formulario.count({ where: { id: filtro.formularioId } }))) return 'El formulario elegido no existe.';
+  }
+  if (typeof filtro.calendarioId === 'string' && filtro.calendarioId) {
+    if (!(await tx.calendario.count({ where: { id: filtro.calendarioId } }))) return 'El calendario elegido no existe.';
+  }
   for (const p of pasos) {
     if (p.tipo === 'ENVIAR_MENSAJE') canales.add(p.canalId);
     if (p.tipo === 'MOVER_OPORTUNIDAD' || p.tipo === 'CREAR_OPORTUNIDAD') etapas.add(p.etapaId);

@@ -8,6 +8,8 @@ export const DISPARADORES = {
   CONTACTO_CREADO: 'Se crea un contacto',
   MENSAJE_RECIBIDO: 'Llega un mensaje',
   OPORTUNIDAD_EN_ETAPA: 'Una oportunidad entra en una etapa',
+  FORMULARIO_ENVIADO: 'Alguien llena un formulario',
+  CITA_AGENDADA: 'Se agenda una cita',
 } as const;
 export type Disparador = keyof typeof DISPARADORES;
 
@@ -31,6 +33,10 @@ export const FILTROS = {
     soloPrimero: z.boolean().optional().default(false),
   }),
   OPORTUNIDAD_EN_ETAPA: z.object({ etapaId: id }),
+  /** Vacío = cualquier formulario. */
+  FORMULARIO_ENVIADO: z.object({ formularioId: z.string().max(40).optional().default('') }),
+  /** Vacío = cualquier cita (también las que agenda el equipo). */
+  CITA_AGENDADA: z.object({ calendarioId: z.string().max(40).optional().default('') }),
 } as const;
 export type Filtro<D extends Disparador> = z.infer<(typeof FILTROS)[D]>;
 
@@ -74,6 +80,13 @@ export const PASO = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('CREAR_OPORTUNIDAD'), etapaId: id, titulo: textoCorto(200) }),
   z.object({ tipo: z.literal('NOTA'), texto: textoCorto(2000) }),
   z.object({
+    /** Espera hasta un momento relativo a la cita que disparó la automatización (recordatorios). */
+    tipo: z.literal('ESPERAR_CITA'),
+    cantidad: z.number().int().min(0).max(365),
+    unidad: z.enum(['MINUTOS', 'HORAS', 'DIAS']),
+    momento: z.enum(['ANTES', 'DESPUES']),
+  }),
+  z.object({
     tipo: z.literal('CONDICION'),
     /** Si no se cumple, la automatización se detiene para ese contacto. */
     si: z.enum(['TIENE_ETIQUETA', 'NO_TIENE_ETIQUETA', 'NO_RESPONDIO', 'SIN_RESPONSABLE']),
@@ -86,6 +99,7 @@ export type TipoPaso = Paso['tipo'];
 export const TIPOS_PASO: Record<TipoPaso, string> = {
   ENVIAR_MENSAJE: 'Enviar mensaje',
   ESPERAR: 'Esperar',
+  ESPERAR_CITA: 'Esperar a la cita',
   CONDICION: 'Seguir solo si…',
   CREAR_TAREA: 'Crear tarea',
   ASIGNAR: 'Asignar responsable',
@@ -168,7 +182,9 @@ export type Evento =
       /** Primer mensaje de una conversación nueva. */
       primero: boolean;
     }
-  | { tipo: 'OPORTUNIDAD_EN_ETAPA'; contactoId: string; oportunidadId: string; etapaId: string };
+  | { tipo: 'OPORTUNIDAD_EN_ETAPA'; contactoId: string; oportunidadId: string; etapaId: string }
+  | { tipo: 'FORMULARIO_ENVIADO'; contactoId: string; formularioId: string }
+  | { tipo: 'CITA_AGENDADA'; contactoId: string; citaId: string; calendarioId: string | null };
 
 function sinTildes(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -198,12 +214,26 @@ export function coincide(disparador: string, filtroGuardado: unknown, e: Evento)
       const f = FILTROS.OPORTUNIDAD_EN_ETAPA.safeParse(filtroGuardado ?? {});
       return f.success && f.data.etapaId === e.etapaId;
     }
+    case 'FORMULARIO_ENVIADO': {
+      const f = FILTROS.FORMULARIO_ENVIADO.safeParse(filtroGuardado ?? {});
+      return f.success && (!f.data.formularioId || f.data.formularioId === e.formularioId);
+    }
+    case 'CITA_AGENDADA': {
+      const f = FILTROS.CITA_AGENDADA.safeParse(filtroGuardado ?? {});
+      return f.success && (!f.data.calendarioId || f.data.calendarioId === e.calendarioId);
+    }
   }
 }
 
 /** Cuándo sigue después de un paso ESPERAR. */
 export function despuesDeEsperar(p: Extract<Paso, { tipo: 'ESPERAR' }>, desde: Date): Date {
   return new Date(desde.getTime() + p.cantidad * UNIDADES[p.unidad]);
+}
+
+/** Cuándo sigue un paso ESPERAR_CITA para una cita que empieza en "inicio". */
+export function momentoDeCita(p: Extract<Paso, { tipo: 'ESPERAR_CITA' }>, inicio: Date): Date {
+  const delta = p.cantidad * UNIDADES[p.unidad];
+  return new Date(inicio.getTime() + (p.momento === 'ANTES' ? -delta : delta));
 }
 
 /**
@@ -218,3 +248,5 @@ export function rellenar(texto: string, datos: Record<string, string | null | un
 }
 
 export const VARIABLES = ['nombre', 'apellidos', 'nombre_completo', 'empresa', 'responsable'] as const;
+/** Solo cuando la disparó una cita. */
+export const VARIABLES_CITA = ['cita_fecha', 'cita_hora', 'cita_lugar', 'cita_con'] as const;

@@ -12,6 +12,36 @@ export interface Receta {
 
 export const RECETAS: Receta[] = [
   {
+    clave: 'recordatorio',
+    titulo: 'Confirmación y recordatorio de cita',
+    descripcion: 'Al agendarse una cita confirma la hora y, un día antes, le recuerda al cliente.',
+    crear: ({ canalId }) => ({
+      nombre: 'Confirmación y recordatorio de cita',
+      disparador: 'CITA_AGENDADA',
+      filtro: { calendarioId: '' },
+      unaVezPorContacto: false,
+      pasos: [
+        {
+          tipo: 'ENVIAR_MENSAJE',
+          canalId,
+          texto: 'Hola {{nombre}}, tu cita con {{empresa}} quedó para el {{cita_fecha}} a las {{cita_hora}}. {{cita_lugar}}',
+          asunto: 'Tu cita está confirmada',
+          plantilla: '',
+          idioma: 'es',
+        },
+        { tipo: 'ESPERAR_CITA', cantidad: 1, unidad: 'DIAS', momento: 'ANTES' },
+        {
+          tipo: 'ENVIAR_MENSAJE',
+          canalId,
+          texto: 'Hola {{nombre}}, te recordamos tu cita de mañana a las {{cita_hora}} con {{cita_con}}. ¡Te esperamos!',
+          asunto: 'Recordatorio de tu cita',
+          plantilla: '',
+          idioma: 'es',
+        },
+      ],
+    }),
+  },
+  {
     clave: 'bienvenida',
     titulo: 'Bienvenida al primer mensaje',
     descripcion: 'Responde al instante a quien escribe por primera vez y lo reparte entre el equipo.',

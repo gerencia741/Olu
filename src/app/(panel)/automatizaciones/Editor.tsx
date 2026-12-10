@@ -6,6 +6,7 @@ import {
   DISPARADORES,
   TIPOS_PASO,
   VARIABLES,
+  VARIABLES_CITA,
   type Definicion,
   type Disparador,
   type Paso,
@@ -16,6 +17,8 @@ interface Opciones {
   canales: { id: string; nombre: string; tipo: string }[];
   etapas: { id: string; nombre: string }[];
   personas: { id: string; nombre: string }[];
+  formularios: { id: string; nombre: string }[];
+  calendarios: { id: string; nombre: string }[];
 }
 
 type Accion = (previo: Estado, datos: FormData) => Promise<Estado>;
@@ -25,6 +28,8 @@ function pasoNuevo(tipo: TipoPaso, o: Opciones): Paso {
   switch (tipo) {
     case 'ESPERAR':
       return { tipo, cantidad: 1, unidad: 'DIAS' };
+    case 'ESPERAR_CITA':
+      return { tipo, cantidad: 1, unidad: 'DIAS', momento: 'ANTES' };
     case 'ENVIAR_MENSAJE':
       return { tipo, canalId: o.canales[0]?.id ?? '', texto: '', asunto: '', plantilla: '', idioma: 'es' };
     case 'CREAR_TAREA':
@@ -151,6 +156,34 @@ export function Editor({ inicial, opciones, accion }: { inicial: Definicion; opc
           </div>
         )}
 
+        {d.disparador === 'FORMULARIO_ENVIADO' && (
+          <div className="campo">
+            <label htmlFor="a-formulario">Formulario</label>
+            <select id="a-formulario" value={String(f.formularioId ?? '')} onChange={(e) => cambiarFiltro({ formularioId: e.target.value })}>
+              <option value="">Cualquier formulario</option>
+              {opciones.formularios.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.nombre}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {d.disparador === 'CITA_AGENDADA' && (
+          <div className="campo">
+            <label htmlFor="a-calendario">Calendario</label>
+            <select id="a-calendario" value={String(f.calendarioId ?? '')} onChange={(e) => cambiarFiltro({ calendarioId: e.target.value })}>
+              <option value="">Cualquier cita (también las que agenda el equipo)</option>
+              {opciones.calendarios.map((x) => (
+                <option key={x.id} value={x.id}>
+                  Reservas de «{x.nombre}»
+                </option>
+              ))}
+            </select>
+            <span className="ayuda">Para recordatorios, desmarca «una sola vez» abajo: así corre con cada cita.</span>
+          </div>
+        )}
+
         <label className="casilla-texto">
           <input type="checkbox" checked={d.unaVezPorContacto} onChange={(e) => cambiar({ unaVezPorContacto: e.target.checked })} />
           Un mismo contacto la recorre una sola vez
@@ -208,6 +241,40 @@ export function Editor({ inicial, opciones, accion }: { inicial: Definicion; opc
                       </select>
                     </div>
                   </div>
+                )}
+
+                {p.tipo === 'ESPERAR_CITA' && (
+                  <>
+                  <div className="pareja tres">
+                    <div className="campo">
+                      <label htmlFor={`${pid}-cantidad`}>Cantidad</label>
+                      <input
+                        id={`${pid}-cantidad`}
+                        type="number"
+                        min={0}
+                        max={365}
+                        value={p.cantidad}
+                        onChange={(e) => cambiarPaso(i, { cantidad: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
+                      />
+                    </div>
+                    <div className="campo">
+                      <label htmlFor={`${pid}-unidad`}>Unidad</label>
+                      <select id={`${pid}-unidad`} value={p.unidad} onChange={(e) => cambiarPaso(i, { unidad: e.target.value })}>
+                        <option value="MINUTOS">minutos</option>
+                        <option value="HORAS">horas</option>
+                        <option value="DIAS">días</option>
+                      </select>
+                    </div>
+                    <div className="campo">
+                      <label htmlFor={`${pid}-momento`}>Momento</label>
+                      <select id={`${pid}-momento`} value={p.momento} onChange={(e) => cambiarPaso(i, { momento: e.target.value })}>
+                        <option value="ANTES">antes de la cita</option>
+                        <option value="DESPUES">después de la cita</option>
+                      </select>
+                    </div>
+                  </div>
+                  <span className="ayuda">Si la cita se cancela, se detiene. Si se mueve, espera la nueva hora.</span>
+                  </>
                 )}
 
                 {p.tipo === 'ENVIAR_MENSAJE' && (
@@ -404,7 +471,8 @@ export function Editor({ inicial, opciones, accion }: { inicial: Definicion; opc
           </button>
         </div>
         <p className="ayuda">
-          En mensajes, tareas y notas puedes usar {VARIABLES.map((v) => `{{${v}}}`).join(', ')}.
+          En mensajes, tareas y notas puedes usar {VARIABLES.map((v) => `{{${v}}}`).join(', ')}
+          {d.disparador === 'CITA_AGENDADA' && <>, y de la cita {VARIABLES_CITA.map((v) => `{{${v}}}`).join(', ')}</>}.
         </p>
       </section>
     </Formulario>

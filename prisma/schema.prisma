@@ -49,6 +49,11 @@ model Empresa {
   mensajes         Mensaje[]
   automatizaciones Automatizacion[]
   ejecuciones      EjecucionAutomatizacion[]
+  calendarios      Calendario[]
+  citas            Cita[]
+  formularios      Formulario[]
+  envios           EnvioFormulario[]
+  paginas          Pagina[]
 }
 
 /// Persona que inicia sesion. Es global: una misma persona puede pertenecer a
@@ -89,6 +94,8 @@ model Membresia {
   actividadesCreadas Actividad[]   @relation("Autor")
   canalesResponsable Canal[]
   mensajesEnviados   Mensaje[]
+  citas              Cita[]
+  formularios        Formulario[]
 
   @@unique([empresaId, usuarioId])
   @@index([usuarioId])
@@ -176,6 +183,8 @@ model Contacto {
   actividades    Actividad[]
   conversaciones Conversacion[]
   ejecuciones    EjecucionAutomatizacion[]
+  citas          Cita[]
+  envios         EnvioFormulario[]
 
   @@index([empresaId, propietarioId])
   @@index([empresaId, email])
@@ -451,6 +460,8 @@ model EjecucionAutomatizacion {
   contacto         Contacto       @relation(fields: [contactoId], references: [id], onDelete: Cascade)
   /// Oportunidad que la disparo o que creo un paso (si hay).
   oportunidadId    String?
+  /// Cita que la disparo (para recordatorios).
+  citaId           String?
 
   /// Copia de los pasos al empezar: editar la automatizacion no cambia las que ya corren.
   pasos       Json
@@ -472,4 +483,129 @@ model EjecucionAutomatizacion {
 
   @@index([estado, proximaEn])
   @@index([empresaId, automatizacionId, contactoId])
+}
+
+/// Un tipo de cita que se reserva desde afuera: "Asesoría de 30 min".
+/// La pagina publica es /r/<empresa>/<slug>.
+model Calendario {
+  id           String   @id @default(cuid())
+  empresaId    String
+  empresa      Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  nombre       String
+  slug         String
+  descripcion  String?
+  duracionMin  Int      @default(30)
+  /// Minutos libres que se dejan entre una cita y la siguiente.
+  margenMin    Int      @default(0)
+  /// No se puede reservar con menos de estas horas de anticipacion.
+  avisoHoras   Int      @default(2)
+  /// Hasta cuantos dias hacia adelante se puede reservar.
+  diasAdelante Int      @default(30)
+  /// Direccion o enlace de videollamada.
+  lugar        String?
+  /// Membresias que atienden. Cada reserva va a quien este libre (y con menos citas ese dia).
+  personas     String[]
+  /// Horario semanal en hora local: { "1": [["09:00","13:00"],["14:00","18:00"]], ... } (0 = domingo).
+  horario      Json     @default("{}")
+  activo       Boolean  @default(true)
+  creadoEn     DateTime @default(now())
+
+  citas Cita[]
+
+  @@unique([empresaId, slug])
+}
+
+/// Una cita con un contacto: reservada desde afuera o agendada por alguien del equipo.
+model Cita {
+  id            String      @id @default(cuid())
+  empresaId     String
+  empresa       Empresa     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  calendarioId  String?
+  calendario    Calendario? @relation(fields: [calendarioId], references: [id], onDelete: SetNull)
+  contactoId    String
+  contacto      Contacto    @relation(fields: [contactoId], references: [id], onDelete: Cascade)
+  /// Quien atiende.
+  responsableId String?
+  responsable   Membresia?  @relation(fields: [responsableId], references: [id], onDelete: SetNull)
+
+  titulo String
+  inicio DateTime
+  fin    DateTime
+  lugar  String?
+  notas  String?
+  /// PROGRAMADA | REALIZADA | NO_ASISTIO | CANCELADA
+  estado String   @default("PROGRAMADA")
+  /// EQUIPO (la agendo alguien) | RESERVA (la reservo el cliente)
+  origen String   @default("EQUIPO")
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  @@index([empresaId, responsableId, inicio])
+  @@index([empresaId, contactoId])
+}
+
+/// Formulario publico (/f/<empresa>/<slug>) que crea o completa contactos.
+model Formulario {
+  id            String     @id @default(cuid())
+  empresaId     String
+  empresa       Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  nombre        String
+  slug          String
+  titulo        String
+  descripcion   String?
+  /// Lista de campos: [{ clave: "nombres" | "email" | "campo.<clave>" | "mensaje", etiqueta, obligatorio }]
+  campos        Json       @default("[]")
+  boton         String     @default("Enviar")
+  gracias       String     @default("¡Gracias! Te contactaremos pronto.")
+  /// Si se llena, despues de enviar se va a esta direccion.
+  redirigirA    String?
+  /// Quien recibe los contactos nuevos.
+  responsableId String?
+  responsable   Membresia? @relation(fields: [responsableId], references: [id], onDelete: SetNull)
+  etiquetas     String[]
+  activo        Boolean    @default(true)
+  creadoEn      DateTime   @default(now())
+
+  envios EnvioFormulario[]
+
+  @@unique([empresaId, slug])
+}
+
+model EnvioFormulario {
+  id           String     @id @default(cuid())
+  empresaId    String
+  empresa      Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  formularioId String
+  formulario   Formulario @relation(fields: [formularioId], references: [id], onDelete: Cascade)
+  contactoId   String?
+  contacto     Contacto?  @relation(fields: [contactoId], references: [id], onDelete: SetNull)
+  /// Lo que se escribio, por clave.
+  datos        Json
+  /// Desde que pagina de captura llego (si vino de una).
+  paginaId     String?
+  creadoEn     DateTime   @default(now())
+
+  @@index([empresaId, formularioId, creadoEn])
+}
+
+/// Pagina de captura (/p/<empresa>/<slug>) armada con bloques.
+model Pagina {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  nombre    String
+  slug      String
+  /// Titulo de la pestaña y de buscadores.
+  titulo    String
+  /// Bloques validados con zod (src/captura/bloques.ts).
+  bloques   Json    @default("[]")
+  color     String  @default("#4b2c7e")
+  publicada Boolean @default(false)
+  visitas   Int     @default(0)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  @@unique([empresaId, slug])
 }

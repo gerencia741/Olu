@@ -496,7 +496,8 @@ export interface Entrante {
 
 const ORIGEN: Record<TipoCanal, string> = { WHATSAPP: 'WhatsApp', CORREO: 'Correo', PRUEBA: 'Canal de prueba' };
 
-async function buscarContacto(tx: Tx, de: string): Promise<string | null> {
+/** Contacto por correo o teléfono (mismo criterio que mismoTelefono). */
+export async function buscarContacto(tx: Tx, de: string): Promise<string | null> {
   if (esCorreo(de)) {
     const c = await tx.contacto.findFirst({
       where: { email: { equals: de, mode: 'insensitive' } },

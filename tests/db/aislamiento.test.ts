@@ -144,6 +144,52 @@ test('automatizaciones y sus ejecuciones tampoco cruzan de empresa', async () =>
   assert.equal(cambiadas.count, 0);
 });
 
+test('calendarios, citas, formularios, respuestas y páginas tampoco cruzan de empresa', async () => {
+  const slug = `captura-${sufijo}`;
+  const deB = await comoEmpresa(B.empresaId, async (tx) => {
+    const calendario = await tx.calendario.create({ data: { empresaId: B.empresaId, nombre: 'Agenda de B', slug } });
+    const inicio = new Date('2030-01-07T15:00:00Z');
+    const cita = await tx.cita.create({
+      data: {
+        empresaId: B.empresaId, calendarioId: calendario.id, contactoId: B.contactoId,
+        titulo: 'cita de B', inicio, fin: new Date(inicio.getTime() + 30 * 60_000),
+      },
+    });
+    const formulario = await tx.formulario.create({ data: { empresaId: B.empresaId, nombre: 'Form de B', slug, titulo: 'Hola' } });
+    const pagina = await tx.pagina.create({ data: { empresaId: B.empresaId, nombre: 'Página de B', slug, titulo: 'Hola', publicada: true } });
+    const envio = await tx.envioFormulario.create({
+      data: { empresaId: B.empresaId, formularioId: formulario.id, contactoId: B.contactoId, paginaId: pagina.id, datos: { mensaje: 'secreto de B' } },
+    });
+    return { calendario: calendario.id, cita: cita.id, formulario: formulario.id, pagina: pagina.id, envio: envio.id };
+  });
+
+  const vistos = await conEmpresa(A, async (tx) => ({
+    calendarios: await tx.calendario.count({ where: { id: deB.calendario } }),
+    citas: await tx.cita.count({ where: { id: deB.cita } }),
+    formularios: await tx.formulario.count({ where: { id: deB.formulario } }),
+    envios: await tx.envioFormulario.count({ where: { id: deB.envio } }),
+    paginas: await tx.pagina.count({ where: { id: deB.pagina } }),
+  }));
+  assert.deepEqual(vistos, { calendarios: 0, citas: 0, formularios: 0, envios: 0, paginas: 0 });
+
+  // Sin usuario (como en las páginas públicas) tampoco se ve lo de B.
+  const publicoDesdeA = await comoEmpresa(A.empresaId, (tx) => tx.pagina.findFirst({ where: { slug } }));
+  assert.equal(publicoDesdeA, null);
+
+  // Desde A no se puede cancelar la cita de B ni contar visitas en su página.
+  const cambios = await conEmpresa(A, async (tx) => ({
+    citas: (await tx.cita.updateMany({ where: { id: deB.cita }, data: { estado: 'CANCELADA' } })).count,
+    paginas: (await tx.pagina.updateMany({ where: { id: deB.pagina }, data: { visitas: { increment: 1 } } })).count,
+  }));
+  assert.deepEqual(cambios, { citas: 0, paginas: 0 });
+
+  // Cada empresa tiene sus propias direcciones: A puede usar el mismo slug que B.
+  const propio = await conEmpresa(A, (tx) =>
+    tx.calendario.create({ data: { empresaId: A.empresaId, nombre: 'Agenda de A', slug } }),
+  );
+  assert.equal(propio.slug, slug);
+});
+
 test('la aplicacion nunca puede leer las claves de los usuarios', async () => {
   await assert.rejects(
     conEmpresa(A, (tx) => tx.usuario.findUnique({ where: { id: A.usuarioId }, select: { passwordHash: true } })),
