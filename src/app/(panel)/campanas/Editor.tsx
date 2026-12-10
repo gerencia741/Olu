@@ -10,6 +10,7 @@ export interface ValoresCampana {
   plantilla: string;
   idioma: string;
   parametros: string[];
+  plantillaCorreoId: string;
   segmento: { etiquetas: string[]; origen: string | null; responsableId: string | null; listaId: string | null };
 }
 
@@ -19,6 +20,7 @@ export interface OpcionesEditor {
   etiquetas: string[];
   origenes: string[];
   responsables: { id: string; nombre: string }[];
+  plantillasCorreo: { id: string; nombre: string; asunto: string }[];
 }
 
 const VARIABLES = '{{nombre}}, {{apellidos}}, {{nombre_completo}}, {{empresa}} y {{responsable}}';
@@ -34,6 +36,9 @@ export function Editor({
 }) {
   const [canalId, setCanalId] = useState(inicial.canalId || opciones.canales[0]?.id || '');
   const tipo = opciones.canales.find((c) => c.id === canalId)?.tipo ?? '';
+  const [plantillaCorreoId, setPlantillaCorreoId] = useState(inicial.plantillaCorreoId);
+  const conDiseno = tipo === 'CORREO' && !!plantillaCorreoId;
+  const elegida = opciones.plantillasCorreo.find((p) => p.id === plantillaCorreoId);
 
   if (!opciones.canales.length) {
     return (
@@ -87,17 +92,43 @@ export function Editor({
         <>
           {tipo === 'CORREO' && (
             <div className="campo">
-              <label htmlFor="c-asunto">Asunto</label>
-              <input id="c-asunto" name="asunto" defaultValue={inicial.asunto} maxLength={200} />
+              <label htmlFor="c-diseno">Cómo se ve</label>
+              <select id="c-diseno" name="plantillaCorreoId" value={plantillaCorreoId} onChange={(e) => setPlantillaCorreoId(e.target.value)}>
+                <option value="">Texto simple</option>
+                {opciones.plantillasCorreo.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    Con diseño: {p.nombre}
+                  </option>
+                ))}
+              </select>
+              <small>
+                {elegida ? (
+                  <>
+                    Se envía el diseño tal como esté al confirmar. <a href={`/campanas/plantillas/${elegida.id}`}>Abrir el diseño</a>
+                  </>
+                ) : (
+                  <>
+                    Los correos con diseño se arman en <a href="/campanas/plantillas">Correos con diseño</a>.
+                  </>
+                )}
+              </small>
             </div>
           )}
-          <div className="campo">
+          {tipo === 'CORREO' && (
+            <div className="campo">
+              <label htmlFor="c-asunto">Asunto</label>
+              <input id="c-asunto" name="asunto" defaultValue={inicial.asunto} maxLength={200} placeholder={elegida?.asunto || undefined} />
+              {elegida?.asunto && <small>Si lo dejas vacío, se usa el del diseño.</small>}
+            </div>
+          )}
+          <div className="campo" hidden={conDiseno}>
             <label htmlFor="c-texto">Mensaje</label>
             <textarea id="c-texto" name="texto" rows={10} defaultValue={inicial.texto} />
             <small>
               Puedes usar {VARIABLES}.{tipo === 'CORREO' && ' Al final se agrega solo un enlace para dejar de recibir correos.'}
             </small>
           </div>
+          {conDiseno && <p className="nota">El enlace para dejar de recibir correos va solo al pie del diseño.</p>}
         </>
       )}
 

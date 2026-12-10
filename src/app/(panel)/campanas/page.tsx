@@ -27,9 +27,14 @@ export default async function PaginaCampanas() {
           <h1>Campañas</h1>
           <p className="subtitulo">Un mismo mensaje por correo o WhatsApp a muchos contactos a la vez. Las respuestas llegan a Conversaciones.</p>
         </div>
-        <Link href="/campanas/nueva" className="boton">
-          Nueva campaña
-        </Link>
+        <div className="fila-acciones">
+          <Link href="/campanas/plantillas" className="boton secundario">
+            Correos con diseño
+          </Link>
+          <Link href="/campanas/nueva" className="boton">
+            Nueva campaña
+          </Link>
+        </div>
       </div>
 
       {lista.length === 0 ? (

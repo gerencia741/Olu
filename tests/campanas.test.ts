@@ -93,3 +93,10 @@ test('métricas por destinatario', () => {
   ]);
   assert.deepEqual(m, { total: 6, pendientes: 1, enviados: 2, entregados: 2, leidos: 1, fallidos: 2, omitidos: 1, respuestas: 1, bajas: 1 });
 });
+
+test('Campañas: con correo con diseño no hace falta texto ni asunto propio', async () => {
+  const { revisarCampana } = await import('../src/campanas/reglas.ts');
+  const base = { nombre: 'x', tipoCanal: 'CORREO' as const, asunto: '', texto: '', plantilla: '', idioma: 'es', parametros: [] };
+  assert.deepEqual(revisarCampana({ ...base, conDiseno: true }), []);
+  assert.deepEqual(revisarCampana(base), ['Escribe el asunto del correo.', 'Escribe el mensaje.']);
+});

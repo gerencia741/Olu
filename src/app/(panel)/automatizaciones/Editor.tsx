@@ -27,6 +27,7 @@ interface Opciones {
   productosSeguro: { id: string; nombre: string }[];
   camposContacto: { clave: string; etiqueta: string; tipo: string; opciones: string[] }[];
   secretoWebhook: string;
+  plantillasCorreo: { id: string; nombre: string; asunto: string }[];
   modulos: string[];
 }
 
@@ -43,7 +44,7 @@ function pasoNuevo(tipo: TipoPaso, o: Opciones): Paso {
     case 'ESPERAR_CITA':
       return { tipo, cantidad: 1, unidad: 'DIAS', momento: 'ANTES' };
     case 'ENVIAR_MENSAJE':
-      return { tipo, canalId: o.canales[0]?.id ?? '', texto: '', asunto: '', plantilla: '', idioma: 'es' };
+      return { tipo, canalId: o.canales[0]?.id ?? '', texto: '', asunto: '', plantilla: '', idioma: 'es', plantillaCorreoId: '' };
     case 'CREAR_TAREA':
       return { tipo, titulo: '', venceEnDias: 0, asignarA: 'RESPONSABLE' };
     case 'ASIGNAR':
@@ -562,14 +563,35 @@ function CuerpoPaso({ p, pid, cambiar, opciones, disparador }: { p: Paso; pid: s
           </div>
           {tipoCanal === 'CORREO' && (
             <div className="campo">
-              <label htmlFor={`${pid}-asunto`}>Asunto</label>
-              <input id={`${pid}-asunto`} value={p.asunto} onChange={(e) => cambiar({ asunto: e.target.value })} />
+              <label htmlFor={`${pid}-diseno`}>Cómo se ve</label>
+              <select id={`${pid}-diseno`} value={p.plantillaCorreoId} onChange={(e) => cambiar({ plantillaCorreoId: e.target.value })}>
+                <option value="">Texto simple</option>
+                {opciones.plantillasCorreo.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    Con diseño: {x.nombre}
+                  </option>
+                ))}
+              </select>
+              {!opciones.plantillasCorreo.length && <span className="ayuda">Los correos con diseño se arman en Campañas → Correos con diseño.</span>}
             </div>
           )}
-          <div className="campo">
-            <label htmlFor={`${pid}-texto`}>Mensaje</label>
-            <textarea id={`${pid}-texto`} rows={3} value={p.texto} onChange={(e) => cambiar({ texto: e.target.value })} />
-          </div>
+          {tipoCanal === 'CORREO' && (
+            <div className="campo">
+              <label htmlFor={`${pid}-asunto`}>Asunto</label>
+              <input
+                id={`${pid}-asunto`}
+                value={p.asunto}
+                placeholder={opciones.plantillasCorreo.find((x) => x.id === p.plantillaCorreoId)?.asunto || undefined}
+                onChange={(e) => cambiar({ asunto: e.target.value })}
+              />
+            </div>
+          )}
+          {!(tipoCanal === 'CORREO' && p.plantillaCorreoId) && (
+            <div className="campo">
+              <label htmlFor={`${pid}-texto`}>Mensaje</label>
+              <textarea id={`${pid}-texto`} rows={3} value={p.texto} onChange={(e) => cambiar({ texto: e.target.value })} />
+            </div>
+          )}
           {tipoCanal === 'WHATSAPP' && (
             <div className="pareja">
               <div className="campo">

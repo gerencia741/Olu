@@ -26,6 +26,8 @@ import {
   type Segmento,
 } from '@/campanas/reglas.ts';
 import type { Estado } from '@/componentes/Formulario.tsx';
+import { leerDiseno, renderizar, revisarDiseno } from '@/correo/diseno.ts';
+import { disenoDePlantilla, opcionesPlantillasCorreo, pieDeCampana } from './plantillas-correo.ts';
 
 import { leerFiltro, whereFiltro } from '@/contactos/filtros.ts';
 
@@ -100,11 +102,12 @@ export async function listarCampanas(ctx: Contexto) {
 /** Lo que necesita el editor: canales, etiquetas y orígenes que existen, responsables. */
 export async function datosEditor(ctx: Contexto) {
   return enEmpresa(ctx, async (tx) => {
-    const [canales, etiquetas, origenes, responsables] = await Promise.all([
+    const [canales, etiquetas, origenes, responsables, plantillasCorreo] = await Promise.all([
       tx.canal.findMany({ where: { activo: true }, select: { id: true, nombre: true, tipo: true }, orderBy: { nombre: 'asc' } }),
       tx.$queryRaw<{ e: string }[]>`SELECT DISTINCT unnest("etiquetas") AS e FROM "Contacto" ORDER BY 1 LIMIT 300`,
       tx.contacto.findMany({ where: { origen: { not: null } }, distinct: ['origen'], select: { origen: true }, orderBy: { origen: 'asc' }, take: 100 }),
       responsablesAsignables(ctx, tx),
+      opcionesPlantillasCorreo(tx),
     ]);
     const listas = await tx.listaContactos.findMany({
       where: { OR: [{ compartida: true }, { autorId: ctx.membresiaId }] },
@@ -117,6 +120,7 @@ export async function datosEditor(ctx: Contexto) {
       etiquetas: etiquetas.map((x) => x.e),
       origenes: origenes.map((o) => o.origen!).filter(Boolean),
       responsables,
+      plantillasCorreo,
     };
   });
 }
@@ -147,7 +151,11 @@ export async function cargarCampana(ctx: Contexto, id: string) {
   return enEmpresa(ctx, async (tx) => {
     const c = await tx.campana.findUnique({
       where: { id },
-      include: { canal: { select: { id: true, nombre: true, tipo: true, activo: true } }, autor: { select: { usuario: { select: { nombre: true } } } } },
+      include: {
+        canal: { select: { id: true, nombre: true, tipo: true, activo: true } },
+        autor: { select: { usuario: { select: { nombre: true } } } },
+        plantillaCorreo: { select: { id: true, nombre: true } },
+      },
     });
     if (!c) return null;
     const segmento = leerSegmento(c.segmento);
@@ -204,6 +212,7 @@ function leerFormulario(datos: FormData) {
     plantilla: texto(datos, 'plantilla'),
     idioma: texto(datos, 'idioma') || 'es',
     parametros: leerParametros(texto(datos, 'parametros')),
+    plantillaCorreoId: texto(datos, 'plantillaCorreoId'),
     segmento: leerSegmento({
       etiquetas: datos.getAll('etiquetas').map(String),
       origen: texto(datos, 'origen'),
@@ -226,7 +235,11 @@ export async function guardarCampana(ctx: Contexto, id: string | null, datos: Fo
       return { error: 'Ese responsable no está a tu alcance.' };
     }
     if (f.segmento.listaId && !(await listaDelSegmento(ctx, tx, f.segmento))) return { error: 'Esa lista ya no existe.' };
+    if (f.plantillaCorreoId && !(await tx.plantillaCorreo.count({ where: { id: f.plantillaCorreoId } }))) {
+      return { error: 'Ese correo con diseño ya no existe.' };
+    }
     const data = {
+      plantillaCorreoId: f.plantillaCorreoId || null,
       nombre: f.nombre,
       canalId: canal.id,
       asunto: f.asunto || null,
@@ -260,7 +273,10 @@ export async function eliminarCampana(ctx: Contexto, id: string): Promise<boolea
 }
 
 /** Contenido listo para enviar, ya revisado. */
-function contenido(c: { nombre: string; asunto: string | null; texto: string; plantilla: string | null; idioma: string; parametros: string[] }, tipo: TipoCanal) {
+function contenido(
+  c: { nombre: string; asunto: string | null; texto: string; plantilla: string | null; idioma: string; parametros: string[]; plantillaCorreoId: string | null },
+  tipo: TipoCanal,
+) {
   return revisarCampana({
     nombre: c.nombre,
     tipoCanal: tipo,
@@ -269,6 +285,7 @@ function contenido(c: { nombre: string; asunto: string | null; texto: string; pl
     plantilla: c.plantilla ?? '',
     idioma: c.idioma,
     parametros: c.parametros,
+    conDiseno: !!c.plantillaCorreoId,
   });
 }
 
@@ -287,20 +304,25 @@ export async function enviarPrueba(ctx: Contexto, id: string): Promise<Estado> {
     if (errores.length) return { error: errores.join(' ') } as const;
     const yo = await tx.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { email: true } });
     if (!yo) return { error: 'No encontramos tu correo.' } as const;
-    return { c, para: yo.email } as const;
+    const plantilla = c.plantillaCorreoId ? await disenoDePlantilla(tx, c.plantillaCorreoId) : null;
+    if (c.plantillaCorreoId && !plantilla) return { error: 'El correo con diseño ya no existe.' } as const;
+    return { c, para: yo.email, plantilla } as const;
   });
   if ('error' in previo) return { error: previo.error };
-  const { c, para } = previo;
+  const { c, para, plantilla } = previo;
   if (!c.canal.credenciales) return { error: 'El canal no tiene credenciales configuradas.' };
   const [nombre, ...resto] = ctx.nombre.split(' ');
   const vars = { nombre, apellidos: resto.join(' '), nombre_completo: ctx.nombre, empresa: ctx.empresa.nombre, responsable: ctx.nombre };
+  const asunto = rellenar(c.asunto || plantilla?.asunto || '', vars);
+  const conDiseno = plantilla && renderizar(plantilla.diseno, { asunto, vars, pie: pieDeCampana(ctx.empresa.nombre, `${urlPublica()}/baja/prueba`) });
   try {
     await enviarCorreo(descifrar<CredencialesCorreo>(c.canal.credenciales), {
       de: c.canal.identificador,
       nombreRemitente: ctx.empresa.nombre,
       para,
-      asunto: `[Prueba] ${rellenar(c.asunto ?? '', vars)}`,
-      texto: rellenar(c.texto, vars) + pieDeBaja(ctx.empresa.nombre, `${urlPublica()}/baja/prueba`),
+      asunto: `[Prueba] ${asunto}`,
+      texto: conDiseno ? conDiseno.texto : rellenar(c.texto, vars) + pieDeBaja(ctx.empresa.nombre, `${urlPublica()}/baja/prueba`),
+      html: conDiseno ? conDiseno.html : undefined,
     });
   } catch (e) {
     return { error: `No se envió: ${e instanceof Error ? e.message : 'error del servidor de correo'}` };
@@ -329,6 +351,19 @@ export async function confirmarCampana(ctx: Contexto, id: string, cuando: Date |
     const errores = contenido(c, tipo);
     if (errores.length) return { error: errores.join(' ') };
 
+    // Correo con diseño: se fija una copia, así editar la plantilla no cambia lo que sale.
+    let diseno: object | null = null;
+    let asunto = c.asunto;
+    if (tipo === 'CORREO' && c.plantillaCorreoId) {
+      const p = await disenoDePlantilla(tx, c.plantillaCorreoId);
+      if (!p) return { error: 'El correo con diseño ya no existe: elige otro.' };
+      const malos = revisarDiseno(p.diseno);
+      if (malos.length) return { error: `Revisa el correo con diseño: ${malos.join(' ')}` };
+      diseno = p.diseno;
+      asunto = c.asunto || p.asunto || null;
+      if (!asunto) return { error: 'Escribe el asunto del correo.' };
+    }
+
     const audiencia = elegirDestinatarios(tipo, await candidatos(ctx, tx, leerSegmento(c.segmento)));
     if (!audiencia.incluidos.length) return { error: 'La campaña no llega a ningún contacto: revisa el segmento.' };
     if (ctx.suscripcion.estado === 'PRUEBA' && audiencia.incluidos.length > TOPE_EN_PRUEBA) {
@@ -340,7 +375,10 @@ export async function confirmarCampana(ctx: Contexto, id: string, cuando: Date |
     await tx.destinatarioCampana.createMany({
       data: audiencia.incluidos.map((d) => ({ empresaId: ctx.empresaId, campanaId: id, contactoId: d.contactoId, direccion: d.direccion })),
     });
-    await tx.campana.update({ where: { id }, data: { estado: 'PROGRAMADA', programadaPara: cuando ?? new Date() } });
+    await tx.campana.update({
+      where: { id },
+      data: { estado: 'PROGRAMADA', programadaPara: cuando ?? new Date(), asunto, ...(diseno ? { diseno } : {}) },
+    });
     await auditar(ctx, tx, cuando ? 'PROGRAMAR' : 'ENVIAR', 'Campana', id, `${audiencia.incluidos.length} destinatarios`);
     return { ok: cuando ? `Programada para ${audiencia.incluidos.length} contactos.` : `Enviando a ${audiencia.incluidos.length} contactos.` };
   });
@@ -379,6 +417,7 @@ export async function duplicarCampana(ctx: Contexto, id: string): Promise<string
         plantilla: c.plantilla,
         idioma: c.idioma,
         parametros: c.parametros,
+        plantillaCorreoId: c.plantillaCorreoId,
         segmento: c.segmento as object,
         autorId: ctx.membresiaId,
       },
@@ -512,7 +551,16 @@ async function enviarLote(empresaId: string, campanaId: string): Promise<number>
       responsable: d.contacto.propietario?.usuario.nombre ?? campana.empresa.nombre,
     };
     const urlBaja = `${urlPublica()}/baja/${tokenDeBaja(d.id, secretoBaja())}`;
-    const cuerpo = tipo === 'CORREO' ? rellenar(campana.texto, vars) + pieDeBaja(campana.empresa.nombre, urlBaja) : rellenar(campana.texto, vars);
+    const asunto = rellenar(campana.asunto ?? '', vars);
+    const conDiseno =
+      tipo === 'CORREO' && campana.diseno
+        ? renderizar(leerDiseno(campana.diseno), { asunto, vars, pie: pieDeCampana(campana.empresa.nombre, urlBaja) })
+        : null;
+    const cuerpo = conDiseno
+      ? conDiseno.texto
+      : tipo === 'CORREO'
+        ? rellenar(campana.texto, vars) + pieDeBaja(campana.empresa.nombre, urlBaja)
+        : rellenar(campana.texto, vars);
 
     const r = await enviarAutomatico(
       empresaId,
@@ -520,7 +568,8 @@ async function enviarLote(empresaId: string, campanaId: string): Promise<number>
         contactoId: d.contacto.id,
         canalId: campana.canalId,
         texto: cuerpo,
-        asunto: rellenar(campana.asunto ?? '', vars),
+        html: conDiseno?.html,
+        asunto,
         plantilla: campana.plantilla ?? '',
         idioma: campana.idioma,
       },

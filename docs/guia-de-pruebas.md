@@ -119,6 +119,19 @@ Estas direcciones son públicas: ábrelas en una ventana de incógnito.
 | 9.3 | Simula una respuesta de uno de ellos (paso 5.1) | La campaña cuenta 1 respuesta |
 | 9.4 | Duplica, programa para mañana y "Detener envío" | Cancelada; nadie recibió nada |
 | 9.5 | Campaña por WhatsApp con un nombre de plantilla inválido → Confirmar | Te dice qué está mal y no envía |
+| 9.6 | Campañas → Correos con diseño → *Anuncio con botón*. Cambia colores, mira la vista en *Celular* y guarda sin poner el enlace del botón | Te dice "Bloque 3 (Botón): Falta el enlace del botón"; con el enlace, "Guardada" |
+| 9.7 | *Enviarme una prueba* desde el diseño (necesita un canal de correo) | Te llega el correo con diseño y tu nombre en las variables |
+| 9.8 | Campaña por correo con *Cómo se ve: Con diseño…*, sin texto ni asunto propios; confirma | Sale con el asunto del diseño; en la campaña enviada se ve el correo; el pie trae el enlace de baja |
+| 9.9 | Automatización con *Enviar mensaje* por correo y un diseño; luego intenta eliminar ese diseño | El contacto recibe el correo con diseño; el diseño no se deja borrar y dice qué automatización lo usa |
+
+## 9b. Reportes
+
+| # | Haz esto | Debería pasar |
+|---|---|---|
+| 9b.1 | Abre *Reportes* como gerente y cambia entre 7 días, este mes y este año | Cambian números y gráficos; dice con qué fechas compara |
+| 9b.2 | Gana una oportunidad y vuelve a *Reportes* (7 días) | Sube *Ganado*, la tasa de cierre y aparece el ciclo de venta; la persona responsable suma la venta en *Equipo* |
+| 9b.3 | Entra como vendedor (alcance propio) | Solo ve sus números y su fila en *Equipo*; no ve campañas ni automatizaciones si no tiene esos permisos |
+| 9b.4 | *Descargar CSV* y ábrelo en Excel | Se abre con acentos bien y una sección debajo de otra |
 
 ## 10. Productos, pólizas y comisiones (Financial Freedom)
 
@@ -167,7 +180,7 @@ consola de plataforma y cobro por suscripción. Falta:
 
 **Constructores visuales**
 - Sitios y embudos de venta con arrastrar y soltar (hoy las páginas son una plantilla simple).
-- Correos con diseño (bloques, imágenes, botones); hoy son de texto.
+- Correos con diseño: falta subir imágenes al propio olú (hoy van por dirección https) y bloques en columnas.
 - Automatizaciones en un lienzo visual de arrastrar (hoy las ramas si / si no se arman como lista anidada).
 - Encuestas y cuestionarios de varios pasos.
 
@@ -180,7 +193,7 @@ consola de plataforma y cobro por suscripción. Falta:
 - Planificador de redes sociales.
 
 **Otros**
-- Reportes: atribución por origen, embudo, actividad por persona, llamadas, campañas.
+- Reportes a medida (elegir métricas y guardarlos) y envío programado por correo.
 - Membresías y cursos.
 - Marca blanca para agencias (dominio y logo propios por cliente) y "snapshots" para copiar una cuenta completa.
 - App móvil.

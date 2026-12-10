@@ -4,6 +4,8 @@ import { comoEmpresa, comoSistema, type Tx } from '../db.ts';
 import { enEmpresa, puede, tieneAutomatizaciones, type Contexto } from '../contexto.ts';
 import { empresaAlDia } from './suscripcion.ts';
 import { auditar } from './comun.ts';
+import { disenoDePlantilla, opcionesPlantillasCorreo } from './plantillas-correo.ts';
+import { renderizar } from '@/correo/diseno.ts';
 import { registrarEvento } from './actividades.ts';
 import { enviarAutomatico } from './conversaciones.ts';
 import { moverPorAutomatizacion } from './oportunidades.ts';
@@ -436,13 +438,23 @@ async function correrPaso(
   }
 
   if (p.tipo === 'ENVIAR_MENSAJE') {
-    const d = await comoEmpresa(empresaId, (tx) => datosContacto(tx, empresaId, e.contactoId, e.citaId));
+    const previo = await comoEmpresa(empresaId, async (tx) => {
+      const d = await datosContacto(tx, empresaId, e.contactoId, e.citaId);
+      const canal = await tx.canal.findUnique({ where: { id: p.canalId }, select: { tipo: true } });
+      const diseno = p.plantillaCorreoId && canal?.tipo === 'CORREO' ? await disenoDePlantilla(tx, p.plantillaCorreoId) : null;
+      return { d, diseno, faltaDiseno: !!p.plantillaCorreoId && canal?.tipo === 'CORREO' && !diseno };
+    });
+    const { d, diseno } = previo;
     if (!d) return { tipo: 'error', detalle: 'El contacto ya no existe.' };
+    if (previo.faltaDiseno) return { tipo: 'error', detalle: 'El correo con diseño elegido ya no existe.' };
+    const asunto = rellenar(p.asunto || diseno?.asunto || '', d.variables);
+    const conDiseno = diseno && renderizar(diseno.diseno, { asunto, vars: d.variables });
     const r = await enviarAutomatico(empresaId, {
       contactoId: e.contactoId,
       canalId: p.canalId,
-      texto: rellenar(p.texto, d.variables),
-      asunto: rellenar(p.asunto, d.variables),
+      texto: conDiseno ? conDiseno.texto : rellenar(p.texto, d.variables),
+      html: conDiseno ? conDiseno.html : undefined,
+      asunto,
       plantilla: p.plantilla,
       idioma: p.idioma,
     });
@@ -659,6 +671,7 @@ export async function opcionesEditor(ctx: Contexto) {
       calendarios,
       productosSeguro,
       camposContacto,
+      plantillasCorreo: await opcionesPlantillasCorreo(tx),
       secretoWebhook: await secretoWebhook(ctx.empresaId),
       modulos: ctx.empresa.modulos as string[],
       etapas: etapas.map((e) => ({ id: e.id, tipo: e.tipo, nombre: `${e.embudo.nombre} · ${e.nombre}` })),
@@ -730,6 +743,7 @@ async function referenciasValidas(tx: Tx, filtro: Record<string, unknown>, pasos
     if (!(await tx.producto.count({ where: { id: filtro.productoId } }))) return 'El producto elegido no existe.';
   }
   const campos = new Set<string>();
+  const disenos = new Set<string>();
   if (typeof filtro.campo === 'string' && filtro.campo) {
     const defs = await definiciones(tx, 'CONTACTO');
     const def = defs.find((d) => d.clave === filtro.campo);
@@ -738,6 +752,7 @@ async function referenciasValidas(tx: Tx, filtro: Record<string, unknown>, pasos
   }
   recorrer(pasos, (p) => {
     if (p.tipo === 'ENVIAR_MENSAJE') canales.add(p.canalId);
+    if (p.tipo === 'ENVIAR_MENSAJE' && p.plantillaCorreoId) disenos.add(p.plantillaCorreoId);
     if (p.tipo === 'MOVER_OPORTUNIDAD' || p.tipo === 'CREAR_OPORTUNIDAD') etapas.add(p.etapaId);
     if (p.tipo === 'CREAR_TAREA' && p.asignarA !== 'RESPONSABLE') personas.add(p.asignarA);
     if (p.tipo === 'ASIGNAR') p.personas.forEach((x) => personas.add(x));
@@ -755,6 +770,9 @@ async function referenciasValidas(tx: Tx, filtro: Record<string, unknown>, pasos
   if (c !== canales.size) return 'Uno de los canales elegidos no existe.';
   if (e !== etapas.size) return 'Una de las etapas elegidas no existe.';
   if (m !== personas.size) return 'Una de las personas elegidas no existe o está inactiva.';
+  if (disenos.size && (await tx.plantillaCorreo.count({ where: { id: { in: [...disenos] } } })) !== disenos.size) {
+    return 'Uno de los correos con diseño elegidos ya no existe.';
+  }
   return null;
 }
 

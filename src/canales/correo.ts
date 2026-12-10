@@ -37,6 +37,8 @@ export async function enviarCorreo(
     para: string;
     asunto: string;
     texto: string;
+    /** Versión con diseño; el texto va igual, para quien no ve HTML. */
+    html?: string;
     enRespuestaA?: string | null;
     /** Cabeceras extra (p. ej. List-Unsubscribe en las campañas). */
     cabeceras?: Record<string, string>;
@@ -54,6 +56,7 @@ export async function enviarCorreo(
     to: d.para,
     subject: d.asunto,
     text: d.texto,
+    ...(d.html ? { html: d.html } : {}),
     ...(d.enRespuestaA ? { inReplyTo: d.enRespuestaA, references: [d.enRespuestaA] } : {}),
     ...(d.cabeceras ? { headers: d.cabeceras } : {}),
   });

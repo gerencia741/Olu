@@ -203,6 +203,8 @@ const PASO_SIMPLE = z.discriminatedUnion('tipo', [
     /** WhatsApp fuera de la ventana de 24 h: plantilla aprobada. */
     plantilla: z.string().trim().max(120).regex(/^[a-z0-9_]*$/, 'La plantilla solo lleva minúsculas, números y _').optional().default(''),
     idioma: z.string().trim().max(10).optional().default('es'),
+    /** Correo con diseño (src/correo/diseno.ts); si está, reemplaza al texto en correos. */
+    plantillaCorreoId: z.string().trim().max(40).optional().default(''),
   }),
   z.object({
     tipo: z.literal('CREAR_TAREA'),
@@ -309,7 +311,7 @@ function revisarPasos(pasos: Paso[]): string | null {
     total++;
     if (error) return;
     if (nivel >= MAXIMO_ANIDADO) error = `${ruta}: Máximo ${MAXIMO_ANIDADO} ramas una dentro de otra`;
-    else if (p.tipo === 'ENVIAR_MENSAJE' && !p.texto && !p.plantilla) error = `${ruta}: Escribe el mensaje o una plantilla`;
+    else if (p.tipo === 'ENVIAR_MENSAJE' && !p.texto && !p.plantilla && !p.plantillaCorreoId) error = `${ruta}: Escribe el mensaje o una plantilla`;
     else if (p.tipo === 'CONDICION' || p.tipo === 'SI') {
       if ((p.si === 'TIENE_ETIQUETA' || p.si === 'NO_TIENE_ETIQUETA') && !p.etiqueta) error = `${ruta}: Escribe la etiqueta`;
       else if (p.si === 'ORIGEN_CONTIENE' && !p.valor) error = `${ruta}: Escribe el origen`;

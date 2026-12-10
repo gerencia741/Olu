@@ -122,6 +122,8 @@ export interface EntradaCampana {
   plantilla: string;
   idioma: string;
   parametros: string[];
+  /** Correo con diseño: el texto sale de los bloques, no hace falta escribirlo. */
+  conDiseno?: boolean;
 }
 
 const LARGO_TEXTO = 20_000;
@@ -139,8 +141,9 @@ export function revisarCampana(c: EntradaCampana): string[] {
     if (raras.length) e.push(`Estas variables no existen: ${raras.join(', ')}.`);
     if (c.parametros.length > 10) e.push('Una plantilla admite hasta 10 variables.');
   } else {
-    if (c.tipoCanal === 'CORREO' && !c.asunto) e.push('Escribe el asunto del correo.');
-    if (!c.texto) e.push('Escribe el mensaje.');
+    // Con diseño, el asunto puede venir de la plantilla (se revisa al confirmar).
+    if (c.tipoCanal === 'CORREO' && !c.asunto && !c.conDiseno) e.push('Escribe el asunto del correo.');
+    if (!c.texto && !(c.tipoCanal === 'CORREO' && c.conDiseno)) e.push('Escribe el mensaje.');
     if (c.texto.length > LARGO_TEXTO) e.push(`El mensaje pasa de ${LARGO_TEXTO} caracteres.`);
   }
   return e;

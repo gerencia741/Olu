@@ -61,6 +61,9 @@ Una empresa nueva arranca desde una **plantilla por industria**
     src/automatizaciones/ reglas (disparadores, pasos, ramas, validación), recetas y webhooks
     src/app/api/webhooks/ webhook de entrada de las automatizaciones
     src/campanas/         reglas de campañas: segmento, destinatarios, bajas y métricas
+    src/correo/diseno.ts  correos con diseño: bloques, HTML para correo y texto plano
+    src/reportes/         periodos de los reportes (lógica pura)
+    src/lib/datos/reportes.ts  consultas de los reportes, con el alcance de cada rol
     src/contactos/        filtros de contactos y reglas para importar un CSV
     src/nucleo/csv.ts     leer y escribir CSV (Excel en español, sin fórmulas)
     src/lib/datos/listas.ts, importar.ts  listas, lote, exportar, duplicados e importación
@@ -321,6 +324,11 @@ Con `AUTOMATIZACIONES_PROCESO=apagado`, `CORREO_PROCESO=apagado` y
    etiqueta*, *fecha del contacto* (cumpleaños, renovaciones, cada año o una
    vez), *días sin actividad*, *oportunidad estancada* y *webhook de entrada*;
    paso *enviar a otra app* (webhook de salida firmado).
+12. **Correos con diseño y reportes** ✓: editor de correos por bloques
+   (título, texto, botón, imagen, línea, espacio) con vista previa en
+   computadora y celular, en campañas y en el paso *Enviar mensaje*; página de
+   *Reportes* con periodos, comparación con el periodo anterior, origen de los
+   contactos, embudos, equipo, canales, campañas y automatizaciones, y CSV.
 
 ## Contactos: importar, exportar y listas
 
@@ -450,6 +458,40 @@ enlaces): hace falta el botón. Por WhatsApp, quien responde solo *BAJA*,
 contacto y desde su ficha se puede revertir si la persona lo pide. Durante la
 prueba gratis una campaña llega como mucho a 100 contactos, y hace falta el
 correo confirmado para enviar.
+
+**Correos con diseño** (*Campañas → Correos con diseño*): se arman por
+bloques —título, texto con **negrita**, *cursiva* y [enlaces](https://…),
+botón, imagen (una dirección https ya publicada), línea y espacio— con
+colores y letra propios y vista previa en computadora y celular. Se parte de
+*En blanco*, *Anuncio con botón* o *Boletín*. En una campaña de correo se
+elige en *Cómo se ve*; al confirmar se fija una copia, así editar la
+plantilla después no cambia lo que ya salió o está programado. El correo sale
+con HTML (tablas y estilos en línea, lo que respetan Gmail y Outlook) y su
+versión en texto, que es la que queda en Conversaciones. Todo lo escrito y
+las variables se escapan; los enlaces solo pueden ser https, http o mailto.
+También sirven en el paso *Enviar mensaje* de una automatización (sin pie de
+baja, como los demás correos uno a uno); por eso no se puede borrar una
+plantilla que usa una automatización.
+
+## Reportes
+
+En *Reportes*, para todos, con el alcance de su rol (sus contactos, los de su
+equipo o los de toda la empresa). Periodos: 7, 30 o 90 días, este mes, el
+mes pasado, este año o entre fechas (hasta dos años), en días de la zona
+horaria de la empresa. Cada número se compara con el periodo anterior del
+mismo largo (el año, con las mismas fechas del año pasado).
+
+- **Resumen**: contactos y oportunidades nuevas, ganado, tasa de cierre
+  (ganadas entre cerradas), ciclo de venta (días de creada a ganada) y
+  mensajes; dos gráficos por día, semana o mes.
+- **De dónde llegan**: contactos nuevos por origen y cuántos ya compraron.
+- **Embudos**: nuevas, ganadas, valor, perdidas, tasa y motivos de pérdida.
+- **Equipo**: por persona, contactos, ventas, tareas hechas, llamadas y
+  reuniones registradas y mensajes escritos (los automáticos no cuentan).
+- **Canales**, y para quien las maneja, **campañas** y **automatizaciones**.
+
+*Descargar CSV* baja todo el reporte en un archivo. No hay comisiones aquí:
+siguen solo en su sección, con su permiso.
 
 ## Agenda y captura
 

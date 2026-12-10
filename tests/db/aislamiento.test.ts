@@ -187,6 +187,17 @@ test('listas guardadas e importaciones tampoco cruzan de empresa', async () => {
   );
 });
 
+test('correos con diseño tampoco cruzan de empresa', async () => {
+  const deB = await comoEmpresa(B.empresaId, (tx) =>
+    tx.plantillaCorreo.create({ data: { empresaId: B.empresaId, nombre: `correo de B ${sufijo}`, diseno: { bloques: [] } } }),
+  );
+  assert.equal(await conEmpresa(A, (tx) => tx.plantillaCorreo.count({ where: { id: deB.id } })), 0);
+  const cambiadas = await conEmpresa(A, (tx) => tx.plantillaCorreo.updateMany({ where: { id: deB.id }, data: { nombre: 'robada' } }));
+  assert.equal(cambiadas.count, 0);
+  await assert.rejects(conEmpresa(A, (tx) => tx.plantillaCorreo.create({ data: { empresaId: B.empresaId, nombre: 'x', diseno: {} } })));
+  await comoEmpresa(B.empresaId, (tx) => tx.plantillaCorreo.delete({ where: { id: deB.id } }));
+});
+
 test('calendarios, citas, formularios, respuestas y páginas tampoco cruzan de empresa', async () => {
   const slug = `captura-${sufijo}`;
   const deB = await comoEmpresa(B.empresaId, async (tx) => {

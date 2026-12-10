@@ -317,6 +317,7 @@ async function entregar(d: {
   para: string;
   asunto: string | null;
   cuerpo: string;
+  html?: string;
   usarPlantilla: boolean;
   plantilla: string;
   idioma: string;
@@ -343,6 +344,7 @@ async function entregar(d: {
         para: d.para,
         asunto: d.asunto ?? '',
         texto: d.cuerpo,
+        html: d.html,
         enRespuestaA: d.enRespuestaA,
         cabeceras: d.cabeceras,
       }),
@@ -359,7 +361,16 @@ async function entregar(d: {
  */
 export async function enviarAutomatico(
   empresaId: string,
-  d: { contactoId: string; canalId: string; texto: string; asunto: string; plantilla: string; idioma: string },
+  d: {
+    contactoId: string;
+    canalId: string;
+    texto: string;
+    asunto: string;
+    plantilla: string;
+    idioma: string;
+    /** Correo con diseño: el texto se guarda en la conversación y el HTML solo sale. */
+    html?: string;
+  },
   opciones: {
     /** Campañas de WhatsApp: siempre plantilla, aunque la ventana esté abierta. */
     siemprePlantilla?: boolean;
@@ -449,6 +460,7 @@ export async function enviarAutomatico(
   const r = await entregar({
     ...previo,
     cuerpo: d.texto,
+    html: previo.tipo === 'CORREO' ? d.html : undefined,
     plantilla: d.plantilla,
     idioma: d.idioma,
     parametros: opciones.parametros,

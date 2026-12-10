@@ -6,6 +6,8 @@ import { nombreEstado, porcentaje, TOPE_EN_PRUEBA } from '@/campanas/reglas.ts';
 import { mostrarFechaHora, utcALocal } from '@/nucleo/fechas.ts';
 import { Formulario } from '@/componentes/Formulario.tsx';
 import { Editor } from '../Editor.tsx';
+import { leerDiseno, renderizarHtml } from '@/correo/diseno.ts';
+import { pieDeCampana } from '@/lib/datos/plantillas-correo.ts';
 import { cancelar, duplicar, eliminar, enviar, guardar, prueba } from '../acciones.ts';
 
 export const dynamic = 'force-dynamic';
@@ -113,6 +115,7 @@ export default async function PaginaCampana({ params }: { params: Promise<{ id: 
                 plantilla: c.plantilla ?? '',
                 idioma: c.idioma,
                 parametros: c.parametros,
+                plantillaCorreoId: c.plantillaCorreoId ?? '',
                 segmento: c.segmento,
               }}
               opciones={await datosEditor(ctx)}
@@ -180,6 +183,20 @@ export default async function PaginaCampana({ params }: { params: Promise<{ id: 
             <p className="vista-mensaje">
               Plantilla «{c.plantilla}» ({c.idioma}){c.parametros.length > 0 && ` con ${c.parametros.join(', ')}`}
             </p>
+          ) : c.diseno ? (
+            <>
+              {c.asunto && <p className="vista-mensaje">Asunto: {c.asunto}</p>}
+              <iframe
+                title="El correo que se envió"
+                sandbox=""
+                className="vista-correo"
+                srcDoc={renderizarHtml(leerDiseno(c.diseno), {
+                  asunto: c.asunto ?? '',
+                  vars: { empresa: ctx.empresa.nombre },
+                  pie: pieDeCampana(ctx.empresa.nombre, '#'),
+                })}
+              />
+            </>
           ) : (
             <pre className="vista-mensaje">
               {c.asunto && `Asunto: ${c.asunto}\n\n`}

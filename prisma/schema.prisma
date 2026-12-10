@@ -67,6 +67,7 @@ model Empresa {
   destinatarios    DestinatarioCampana[]
   listas           ListaContactos[]
   importaciones    Importacion[]
+  plantillasCorreo PlantillaCorreo[]
 }
 
 /// Persona que inicia sesion. Es global: una misma persona puede pertenecer a
@@ -119,6 +120,7 @@ model Membresia {
   campanas           Campana[]
   listas             ListaContactos[]
   importaciones      Importacion[]
+  plantillasCorreo   PlantillaCorreo[]
 
   @@unique([empresaId, usuarioId])
   @@index([usuarioId])
@@ -850,6 +852,12 @@ model Campana {
   idioma     String   @default("es")
   parametros String[]
 
+  /// Correo con diseño: la plantilla elegida en el borrador y la copia que se
+  /// fija al confirmar (editar la plantilla después no cambia lo que sale).
+  plantillaCorreoId String?
+  plantillaCorreo   PlantillaCorreo? @relation(fields: [plantillaCorreoId], references: [id], onDelete: SetNull)
+  diseno            Json?
+
   /// Filtro de contactos: { etiquetas, origen, responsableId } (src/campanas/reglas.ts).
   segmento Json @default("{}")
 
@@ -946,4 +954,27 @@ model Importacion {
   contactos Contacto[]
 
   @@index([empresaId, creadoEn])
+}
+
+/// Correo con diseño armado por bloques (src/correo/diseno.ts). Se usa en
+/// campañas y en el paso «Enviar mensaje» de las automatizaciones.
+model PlantillaCorreo {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  nombre String
+  asunto String @default("")
+  /// { estilo, bloques } validado con DISENO.
+  diseno Json
+
+  autorId String?
+  autor   Membresia? @relation(fields: [autorId], references: [id], onDelete: SetNull)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  campanas Campana[]
+
+  @@index([empresaId, nombre])
 }
