@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import { exigirPermiso, puede } from '@/lib/contexto.ts';
+import { notFound, redirect } from 'next/navigation';
+import { exigirPermiso, puede, tieneAutomatizaciones } from '@/lib/contexto.ts';
 import { cargarAutomatizacion, opcionesEditor } from '@/lib/datos/automatizaciones.ts';
 import { esDisparador, type Definicion } from '@/automatizaciones/reglas.ts';
 import { haceCuanto, mostrarFechaHora } from '@/nucleo/fechas.ts';
@@ -19,6 +19,7 @@ const ESTADOS: Record<string, string> = {
 
 export default async function PaginaAutomatizacion({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await exigirPermiso('CONFIGURAR');
+  if (!tieneAutomatizaciones(ctx)) redirect('/automatizaciones');
   const { id } = await params;
   const [datos, opciones] = await Promise.all([cargarAutomatizacion(ctx, id), opcionesEditor(ctx)]);
   if (!datos) notFound();

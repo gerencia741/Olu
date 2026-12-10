@@ -1,4 +1,5 @@
-import { exigirPermiso } from '@/lib/contexto.ts';
+import { exigirPermiso, puede } from '@/lib/contexto.ts';
+import { FueraDelPlan } from '@/componentes/FueraDelPlan.tsx';
 import { modulosDeEmpresa } from '@/lib/datos/configuracion.ts';
 import { Formulario } from '@/componentes/Formulario.tsx';
 import { PERMISOS, type Permiso } from '@/nucleo/permisos.ts';
@@ -9,6 +10,9 @@ export const dynamic = 'force-dynamic';
 export default async function ConfigModulos() {
   const ctx = await exigirPermiso('CONFIGURAR');
   const modulos = modulosDeEmpresa(ctx);
+  if (!ctx.suscripcion.plan.modulos) {
+    return <FueraDelPlan funcion="Los módulos por industria" plan={ctx.suscripcion.plan.nombre} puedePagar={puede(ctx, 'FACTURACION')} />;
+  }
 
   return (
     <>

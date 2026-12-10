@@ -1,6 +1,7 @@
 'use client';
 import { useActionState } from 'react';
 import { ingresar, type EstadoLogin } from './acciones.ts';
+import Link from 'next/link';
 import { Logotipo } from '@/componentes/Logo.tsx';
 
 const INICIAL: EstadoLogin = {};
@@ -33,6 +34,9 @@ export default function PaginaLogin() {
             {enviando ? 'Entrando…' : 'Entrar'}
           </button>
         </form>
+        <p className="pie-acceso">
+          ¿Tu empresa todavía no usa olú? <Link href="/precios">Pruébalo gratis</Link>
+        </p>
       </div>
     </main>
   );

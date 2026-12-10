@@ -6,8 +6,9 @@ import { dinero } from '@/lib/formato.ts';
 
 export const dynamic = 'force-dynamic';
 
-export default async function Inicio() {
+export default async function Inicio({ searchParams }: { searchParams: Promise<{ bienvenida?: string }> }) {
   const ctx = await exigirContexto();
+  const { bienvenida } = await searchParams;
   const [r, tareas] = await Promise.all([resumen(ctx), contarMisTareas(ctx)]);
   const m = ctx.empresa.moneda;
   const alcance =
@@ -18,6 +19,12 @@ export default async function Inicio() {
   return (
     <>
       <h1>Hola, {ctx.nombre.split(' ')[0]}</h1>
+      {bienvenida && (
+        <div className="panel relleno bienvenida">
+          <strong>Te damos la bienvenida a olú: tu cuenta ya está lista.</strong>
+          <p>Para empezar: invita a tu equipo en <Link href="/configuracion/usuarios">Configuración → Usuarios</Link>, conecta tu WhatsApp o correo en <Link href="/configuracion/canales">Canales</Link> y carga tus primeros <Link href="/contactos">contactos</Link>.</p>
+        </div>
+      )}
       <p className="subtitulo">Números {alcance}.</p>
 
       <div className="tarjetas">

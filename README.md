@@ -65,6 +65,10 @@ Una empresa nueva arranca desde una **plantilla por industria**
     src/modulos/registro.ts   módulos por industria disponibles
     src/modulos/seguros/  motor de comisiones, reglas de pólizas y lectura del PDF
     src/lib/datos/polizas.ts  pólizas, depósitos y cartera (aquí se recorta la comisión)
+    src/plataforma/planes.ts  reglas de la venta: estado real de la suscripción, topes
+    src/lib/datos/suscripcion.ts  Stripe: Checkout, portal, webhook y usuarios facturados
+    src/lib/datos/plataforma.ts   consola de la plataforma (/plataforma)
+    src/app/registro, precios/    alta de empresas y planes públicos
     prisma/            esquema, migraciones (incluida la de RLS) y semilla
     tests/             pruebas sin base; tests/db/ pruebas contra Postgres
 
@@ -93,7 +97,10 @@ npm run dev              # http://localhost:3000
     CRON_SECRET="<16+ caracteres>"          # habilita /api/canales/correo y /api/automatizaciones
     AUTOMATIZACIONES_PROCESO=apagado        # no correr las esperas dentro del servidor
     AUTOMATIZACIONES_CADA_MS=30000          # cada cuánto revisa las esperas vencidas
-    URL_PUBLICA="https://crm.ejemplo.com"   # para mostrar la URL del webhook de WhatsApp
+    URL_PUBLICA="https://crm.ejemplo.com"   # URL del webhook de WhatsApp y vuelta desde Stripe
+    ADMIN_PLATAFORMA="tu@correo.com"        # quién entra a /plataforma (separados por coma)
+    STRIPE_SECRET_KEY="sk_test_..."         # sin ella, el pago en línea queda apagado
+    STRIPE_WEBHOOK_SECRET="whsec_..."       # del endpoint /api/stripe/webhook
 
 Para generar `CIFRADO_SECRET`:
 `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
@@ -109,8 +116,12 @@ Usuarios de la semilla (clave `Cambiar123*`):
 | jefe@autosdelvalle.test | Autos del Valle (demo) | Jefe de ventas |
 | vendedor1@ / vendedor2@autosdelvalle.test | Autos del Valle (demo) | Vendedor |
 
+Financial Freedom queda de *cortesía* (no paga); Autos del Valle arranca en
+prueba de 14 días. Para entrar a la consola, pon tu correo en
+`ADMIN_PLATAFORMA`.
+
 ```bash
-npm test          # campos, fechas, agenda, captura, seguros y lectura de PDF
+npm test          # campos, fechas, agenda, captura, seguros, PDF y planes
 npm run test:db   # aislamiento entre empresas (necesita db:servidor)
 ```
 
@@ -121,8 +132,10 @@ npm run test:db   # aislamiento entre empresas (necesita db:servidor)
    `GRANT crm_app TO <usuario_de_la_app>;`
 2. **`SESSION_SECRET`** y **`CIFRADO_SECRET`** reales, fuera del repositorio.
 3. **Respaldos** automáticos de la base, creada en **UTF8**.
-4. **Alta de empresas desde la web** (hoy se crean con la semilla o con
-   `crearEmpresa()` en `src/lib/alta.ts`) y cobro de suscripciones: fase 7.
+4. **Stripe en vivo** (ver *Venta y cobro*): cuenta a nombre de la entidad en
+   EE. UU., precios creados, webhook apuntando a la URL pública.
+5. **Términos de uso y política de privacidad** enlazados desde /registro y
+   /precios antes de abrir el alta al público.
 
 ## Fases
 
@@ -156,7 +169,10 @@ npm run test:db   # aislamiento entre empresas (necesita db:servidor)
    comisión proyectada y ganada por póliza, bajas sin perder historial,
    depósitos de la aseguradora y cartera por cobrar por asesor y producto.
    Disparadores *se registra una póliza* y *una póliza se cae*.
-7. Venta del software: alta de clientes, planes y cobro
+7. **Venta del software** ✓: /precios y alta de empresas con 14 días de
+   prueba, tres planes por usuario (Básico, Profesional, Empresa) con topes de
+   usuarios y funciones, cobro recurrente con Stripe, página *Plan y pago*,
+   bloqueo de cuentas vencidas y consola de la plataforma.
 
 ## Conectar canales
 
@@ -250,3 +266,54 @@ quien tiene el permiso **Ver comisiones**, *Comisiones y cartera*.
 - **Quién ve qué**: las pólizas se ven con el mismo alcance que los contactos
   (por su asesor). Los números de comisión solo salen del servidor para quien
   tiene **Ver comisiones**; el resto ni los recibe.
+
+## Venta y cobro
+
+Cualquiera crea su empresa en **/registro** (enlazado desde /login y
+/precios): elige la plantilla de su industria y un plan, y entra con **14 días
+de prueba** sin tarjeta. Quien tiene el permiso de facturación (FACTURACION)
+ve el plan en *Plan y pago* (`/suscripcion`) y paga con Stripe. Ese permiso
+viene en los roles de administrador.
+
+| Estado | ¿Entra al CRM? |
+|---|---|
+| En prueba, Activa, Cortesía | Sí |
+| Pago pendiente (Stripe reintenta) | Sí, con aviso |
+| Prueba vencida, pago vencido + 3 días, Impaga, Cancelada, Suspendida | No: solo *Plan y pago*. Sus formularios, reservas y páginas públicas responden 404 y las automatizaciones se posponen. Nada se borra. |
+
+**Lo que limita el plan**: el tope de usuarios activos (al invitar o
+reactivar a alguien), las automatizaciones y los módulos por industria. Se
+cobra por usuario activo: al sumar o quitar gente se ajusta la cantidad en
+Stripe, con prorrateo.
+
+**Quién cambia qué**: cada empresa **lee** su suscripción pero no puede
+escribirla (solo GRANT SELECT y RLS); el plan y el estado los escriben el
+alta, el webhook de Stripe y la consola. Lo prueban los tests de
+`tests/db/aislamiento.test.ts`.
+
+**Consola** (`/plataforma`, solo correos de `ADMIN_PLATAFORMA`; a los demás
+les responde 404): empresas con su plan, estado real, usuarios e ingreso
+mensual; ajuste a mano de cada suscripción (cobro por transferencia,
+extender una prueba, suspender, cortesía), que queda en el historial; y
+edición de los planes.
+
+### Conectar Stripe
+
+1. En Stripe (cuenta de la entidad en EE. UU.), crea un producto por plan con
+   un **precio recurrente mensual por unidad** (USD 12, 29 y 49 por usuario).
+2. Pega cada `price_…` en */plataforma → Planes*. Un plan sin precio no se
+   puede pagar en línea (se activa a mano desde la consola).
+3. Crea el webhook hacia `https://<tu-dominio>/api/stripe/webhook` con los
+   eventos `checkout.session.completed` y `customer.subscription.created`,
+   `.updated`, `.deleted`, `.paused`, `.resumed`. Copia su `whsec_…`.
+4. Pon `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` y `URL_PUBLICA` en las
+   variables de entorno del servidor.
+5. Activa el **portal de clientes** de Stripe (Settings → Billing → Customer
+   portal): desde ahí cambian tarjeta, ven facturas y cancelan.
+
+Para probar en local: `stripe listen --forward-to localhost:3000/api/stripe/webhook`
+con claves `sk_test_…` y la tarjeta de prueba de Stripe.
+
+Cada evento se verifica con su firma, se procesa una sola vez
+(`EventoStripe`) y siempre se vuelve a pedir la suscripción a Stripe, así que
+el orden en que lleguen no importa.

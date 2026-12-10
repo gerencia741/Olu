@@ -7,7 +7,8 @@ import 'server-only';
 //   que alguien escribe desde afuera nunca pisa lo que el equipo ya tiene.
 
 import { headers } from 'next/headers';
-import { comoSistema, type Tx } from '../db.ts';
+import { comoEmpresa, comoSistema, type Tx } from '../db.ts';
+import { empresaAlDia } from './suscripcion.ts';
 import { buscarContacto } from './conversaciones.ts';
 import { registrarEvento } from './actividades.ts';
 import { CAMPO_TRAMPA, crearFicha, Limitador, revisarFicha } from '@/captura/antispam.ts';
@@ -23,7 +24,10 @@ export interface EmpresaPublica {
 /** Única lectura sin empresa fija: de qué empresa es el enlace. */
 export async function empresaPorSlug(slug: string): Promise<EmpresaPublica | null> {
   if (!/^[a-z0-9-]{1,80}$/.test(slug)) return null;
-  return comoSistema((tx) => tx.empresa.findUnique({ where: { slug }, select: { id: true, nombre: true, zonaHoraria: true } }));
+  const e = await comoSistema((tx) => tx.empresa.findUnique({ where: { slug }, select: { id: true, nombre: true, zonaHoraria: true } }));
+  if (!e) return null;
+  // Una cuenta bloqueada no recibe formularios, citas ni visitas: como si no existiera.
+  return (await comoEmpresa(e.id, empresaAlDia)).alDia ? e : null;
 }
 
 function secreto(): string {

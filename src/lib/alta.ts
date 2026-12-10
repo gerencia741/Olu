@@ -8,6 +8,7 @@ import { claveDesdeEtiqueta } from '../nucleo/campos.ts';
 import type { Plantilla } from '../nucleo/plantillas.ts';
 import { permisosDisponibles } from '../nucleo/permisos.ts';
 import { modulosValidos } from '../modulos/registro.ts';
+import { DIAS_PRUEBA, PLAN_DE_PRUEBA } from '../plataforma/planes.ts';
 
 export interface NuevaEmpresa {
   nombre: string;
@@ -15,6 +16,8 @@ export interface NuevaEmpresa {
   moneda?: string;
   plantilla: Plantilla;
   admin: { email: string; nombre: string; password: string };
+  /** Por omisión: prueba gratis del plan Profesional. */
+  suscripcion?: { planCodigo: string; estado: 'PRUEBA' | 'CORTESIA' | 'ACTIVA' };
 }
 
 export interface EmpresaCreada {
@@ -22,6 +25,7 @@ export interface EmpresaCreada {
   /** Rol por nombre, para la semilla. */
   roles: Record<string, string>;
   adminMembresiaId: string;
+  adminUsuarioId: string;
 }
 
 export async function crearEmpresa(d: NuevaEmpresa): Promise<EmpresaCreada> {
@@ -38,7 +42,18 @@ export async function crearEmpresa(d: NuevaEmpresa): Promise<EmpresaCreada> {
     const roles = await aplicarPlantilla(tx, empresa.id, d.plantilla);
     const rolAdmin = d.plantilla.roles.find((r) => r.esAdmin) ?? d.plantilla.roles[0];
     const membresia = await agregarMiembro(tx, empresa.id, roles[rolAdmin.nombre], d.admin);
-    return { empresaId: empresa.id, roles, adminMembresiaId: membresia.id };
+    const sus = d.suscripcion ?? { planCodigo: PLAN_DE_PRUEBA, estado: 'PRUEBA' };
+    const plan = await tx.plan.findUniqueOrThrow({ where: { codigo: sus.planCodigo } });
+    await tx.suscripcion.create({
+      data: {
+        empresaId: empresa.id,
+        planId: plan.id,
+        estado: sus.estado,
+        pruebaHasta: sus.estado === 'PRUEBA' ? new Date(Date.now() + DIAS_PRUEBA * 86_400_000) : null,
+        usuariosFacturados: 1,
+      },
+    });
+    return { empresaId: empresa.id, roles, adminMembresiaId: membresia.id, adminUsuarioId: membresia.usuarioId };
   });
 }
 

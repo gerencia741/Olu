@@ -1,4 +1,5 @@
-import { exigirContexto, puede, tieneModulo } from '@/lib/contexto.ts';
+import Link from 'next/link';
+import { cargarContexto, puede, tieneModulo } from '@/lib/contexto.ts';
 import { empresasDelUsuario } from '@/lib/datos/configuracion.ts';
 import { contarMisTareas } from '@/lib/datos/actividades.ts';
 import { contarNoLeidas } from '@/lib/datos/conversaciones.ts';
@@ -9,15 +10,19 @@ import { Nav, type Enlace } from './nav.tsx';
 import { Logotipo } from '@/componentes/Logo.tsx';
 
 export default async function LayoutPanel({ children }: { children: React.ReactNode }) {
-  const ctx = await exigirContexto();
+  // Sin bloquear aquí: la página de suscripción tiene que abrir aunque la
+  // cuenta no esté al día. Cada página exige estarlo con exigirContexto.
+  const ctx = await cargarContexto();
+  const { bloqueada, aviso } = ctx.suscripcion;
+  const facturacion = puede(ctx, 'FACTURACION');
   const [empresas, tareas, noLeidas, citasHoy] = await Promise.all([
     empresasDelUsuario(ctx),
-    contarMisTareas(ctx),
-    contarNoLeidas(ctx),
-    contarCitasHoy(ctx),
+    bloqueada ? { pendientes: 0, vencidas: 0 } : contarMisTareas(ctx),
+    bloqueada ? 0 : contarNoLeidas(ctx),
+    bloqueada ? 0 : contarCitasHoy(ctx),
   ]);
 
-  const enlaces: Enlace[] = [
+  let enlaces: Enlace[] = [
     { href: '/', texto: 'Inicio' },
     { href: '/conversaciones', texto: 'Conversaciones', cuenta: noLeidas, alerta: noLeidas > 0, descripcion: `${noLeidas} sin leer` },
     { href: '/contactos', texto: 'Contactos' },
@@ -36,6 +41,8 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
   if (puede(ctx, 'CONFIGURAR') || puede(ctx, 'USUARIOS')) {
     enlaces.push({ href: '/configuracion', texto: 'Configuración' });
   }
+  if (facturacion) enlaces.push({ href: '/suscripcion', texto: 'Plan y pago' });
+  if (bloqueada) enlaces = enlaces.filter((e) => e.href === '/suscripcion');
 
   return (
     <div className="marco">
@@ -74,7 +81,15 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
         </div>
       </aside>
 
-      <main className="contenido">{children}</main>
+      <main className="contenido">
+        {aviso && !bloqueada && (
+          <p className={`aviso-cuenta ${ctx.suscripcion.estado === 'PAGO_PENDIENTE' ? 'urgente' : ''}`}>
+            {aviso}
+            {facturacion && <Link href="/suscripcion">{ctx.suscripcion.estado === 'PRUEBA' ? 'Elegir plan' : 'Ver plan y pago'}</Link>}
+          </p>
+        )}
+        {children}
+      </main>
     </div>
   );
 }

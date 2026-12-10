@@ -6,6 +6,7 @@ import { leerSesion } from './sesion.ts';
 import { equipoDe } from '@/nucleo/equipo.ts';
 import { esAlcance, esPermiso, permisosDisponibles, type Alcance, type Permiso } from '@/nucleo/permisos.ts';
 import { modulosValidos, type Modulo } from '@/modulos/registro.ts';
+import { estadoEfectivo, type EstadoEfectivo, type ReglasPlan } from '@/plataforma/planes.ts';
 
 /** Quien hace el pedido, en que empresa y con que permisos. */
 export interface Contexto {
@@ -15,10 +16,16 @@ export interface Contexto {
   nombre: string;
   empresa: { nombre: string; moneda: string; industria: string; zonaHoraria: string; modulos: Modulo[] };
   rol: { nombre: string; alcance: Alcance; permisos: Permiso[] };
+  /** Plan contratado y si hoy se puede usar el CRM. */
+  suscripcion: EstadoEfectivo & { plan: ReglasPlan };
 }
 
-/** Se resuelve una vez por pedido aunque lo llamen el layout y la pagina. */
-export const exigirContexto = cache(async (): Promise<Contexto> => {
+/**
+ * Se resuelve una vez por pedido aunque lo llamen el layout y la pagina. No
+ * mira si la cuenta esta al dia: eso lo hace exigirContexto. Solo lo usan el
+ * layout del panel y la pagina de suscripcion, que deben abrir aunque no lo este.
+ */
+export const cargarContexto = cache(async (): Promise<Contexto> => {
   const sesion = await leerSesion();
   if (!sesion) redirect('/login');
 
@@ -28,14 +35,30 @@ export const exigirContexto = cache(async (): Promise<Contexto> => {
       select: {
         id: true,
         usuario: { select: { nombre: true, activo: true } },
-        empresa: { select: { nombre: true, moneda: true, industria: true, zonaHoraria: true, modulos: true } },
         rol: { select: { nombre: true, alcance: true, permisos: true } },
+        empresa: {
+          select: {
+            nombre: true, moneda: true, industria: true, zonaHoraria: true, modulos: true,
+            suscripcion: { include: { plan: true } },
+          },
+        },
       },
     }),
   );
   // Membresia desactivada o borrada: la sesion deja de valer.
   if (!m || !m.usuario.activo) redirect('/login?salir=1');
-  const modulos = modulosValidos(m.empresa.modulos);
+  const s = m.empresa.suscripcion;
+  const suscripcion = {
+    ...estadoEfectivo(
+      s && { estado: s.estado, pruebaHasta: s.pruebaHasta, periodoHasta: s.periodoHasta, cancelaAlFinal: s.cancelaAlFinal, conStripe: !!s.stripeSuscripcionId },
+      new Date(),
+    ),
+    plan: s
+      ? { codigo: s.plan.codigo, nombre: s.plan.nombre, precioUsuario: s.plan.precioUsuario, maxUsuarios: s.plan.maxUsuarios, automatizaciones: s.plan.automatizaciones, modulos: s.plan.modulos }
+      : { codigo: '', nombre: 'Sin plan', precioUsuario: 0, maxUsuarios: 0, automatizaciones: false, modulos: false },
+  };
+  // Un módulo encendido no vale si el plan no incluye módulos.
+  const modulos = suscripcion.plan.modulos ? modulosValidos(m.empresa.modulos) : [];
   const disponibles = permisosDisponibles(modulos);
 
   return {
@@ -43,15 +66,28 @@ export const exigirContexto = cache(async (): Promise<Contexto> => {
     empresaId: sesion.empresaId,
     membresiaId: m.id,
     nombre: m.usuario.nombre,
-    empresa: { ...m.empresa, modulos },
+    empresa: { nombre: m.empresa.nombre, moneda: m.empresa.moneda, industria: m.empresa.industria, zonaHoraria: m.empresa.zonaHoraria, modulos },
     rol: {
       nombre: m.rol.nombre,
       alcance: esAlcance(m.rol.alcance) ? m.rol.alcance : 'PROPIO',
       // Un permiso de un módulo apagado deja de valer aunque siga en el rol.
       permisos: m.rol.permisos.filter((p): p is Permiso => esPermiso(p) && disponibles.includes(p)),
     },
+    suscripcion,
   };
 });
+
+/** Para todo lo demas: si la cuenta no esta al dia, solo se puede ir a pagar. */
+export async function exigirContexto(): Promise<Contexto> {
+  const ctx = await cargarContexto();
+  if (ctx.suscripcion.bloqueada) redirect('/suscripcion');
+  return ctx;
+}
+
+/** ¿El plan incluye automatizaciones? */
+export function tieneAutomatizaciones(ctx: Contexto): boolean {
+  return ctx.suscripcion.plan.automatizaciones;
+}
 
 export function puede(ctx: Contexto, permiso: Permiso): boolean {
   return ctx.rol.permisos.includes(permiso);

@@ -60,6 +60,7 @@ model Empresa {
   polizas          Poliza[]
   documentosPoliza DocumentoPoliza[]
   cobrosComision   CobroComision[]
+  suscripcion      Suscripcion?
 }
 
 /// Persona que inicia sesion. Es global: una misma persona puede pertenecer a
@@ -726,4 +727,58 @@ model CobroComision {
   creadoEn    DateTime   @default(now())
 
   @@index([empresaId, polizaId])
+}
+
+// ---------- Venta del CRM: planes y suscripciones ----------
+
+/// Catálogo de planes de olú. Es de la plataforma, no de una empresa: la
+/// aplicación solo lo lee; se edita desde la consola de la plataforma.
+model Plan {
+  id               String  @id @default(cuid())
+  /// BASICO, PROFESIONAL, EMPRESA...
+  codigo           String  @unique
+  nombre           String
+  descripcion      String  @default("")
+  /// Centavos de dólar por usuario activo al mes.
+  precioUsuario    Int
+  /// Tope de usuarios activos; vacío = sin tope.
+  maxUsuarios      Int?
+  automatizaciones Boolean @default(false)
+  modulos          Boolean @default(false)
+  /// Precio recurrente en Stripe (price_...). Sin él, el plan no se puede pagar en línea.
+  stripePriceId    String?
+  /// Se ofrece en /precios y en el alta.
+  publico          Boolean @default(true)
+  orden            Int     @default(0)
+
+  suscripciones Suscripcion[]
+}
+
+/// Plan y estado de pago de una empresa. La empresa la puede leer pero no
+/// cambiar: solo la tocan el alta, el webhook de Stripe y la consola.
+model Suscripcion {
+  id                  String    @id @default(cuid())
+  empresaId           String    @unique
+  empresa             Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  planId              String
+  plan                Plan      @relation(fields: [planId], references: [id])
+  /// PRUEBA | ACTIVA | PAGO_PENDIENTE | IMPAGA | CANCELADA | SUSPENDIDA | CORTESIA
+  estado              String    @default("PRUEBA")
+  pruebaHasta         DateTime?
+  /// Pagado hasta. Vacío en una ACTIVA = sin vencimiento (cobro manual).
+  periodoHasta        DateTime?
+  cancelaAlFinal      Boolean   @default(false)
+  usuariosFacturados  Int       @default(0)
+  stripeClienteId     String?   @unique
+  stripeSuscripcionId String?   @unique
+  nota                String?
+  creadaEn            DateTime  @default(now())
+  actualizadaEn       DateTime  @updatedAt
+}
+
+/// Eventos de Stripe ya procesados, para no repetirlos.
+model EventoStripe {
+  id         String   @id
+  tipo       String
+  recibidoEn DateTime @default(now())
 }

@@ -1,5 +1,6 @@
+import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import { exigirPermiso } from '@/lib/contexto.ts';
+import { exigirPermiso, tieneAutomatizaciones } from '@/lib/contexto.ts';
 import { opcionesEditor } from '@/lib/datos/automatizaciones.ts';
 import { RECETAS } from '@/automatizaciones/recetas.ts';
 import type { Definicion } from '@/automatizaciones/reglas.ts';
@@ -10,6 +11,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function NuevaAutomatizacion({ searchParams }: { searchParams: Promise<{ receta?: string }> }) {
   const ctx = await exigirPermiso('CONFIGURAR');
+  if (!tieneAutomatizaciones(ctx)) redirect('/automatizaciones');
   const opciones = await opcionesEditor(ctx);
   const pedida = (await searchParams).receta;
   const receta = RECETAS.find((r) => r.clave === pedida);

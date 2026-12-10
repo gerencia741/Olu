@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { exigirPermiso } from '@/lib/contexto.ts';
+import { exigirPermiso, puede, tieneAutomatizaciones } from '@/lib/contexto.ts';
+import { FueraDelPlan } from '@/componentes/FueraDelPlan.tsx';
 import { listarAutomatizaciones } from '@/lib/datos/automatizaciones.ts';
 import { RECETAS } from '@/automatizaciones/recetas.ts';
 import { activar } from './acciones.ts';
@@ -8,6 +9,14 @@ export const dynamic = 'force-dynamic';
 
 export default async function PaginaAutomatizaciones() {
   const ctx = await exigirPermiso('CONFIGURAR');
+  if (!tieneAutomatizaciones(ctx)) {
+    return (
+      <>
+        <h1>Automatizaciones</h1>
+        <FueraDelPlan funcion="Las automatizaciones" plan={ctx.suscripcion.plan.nombre} puedePagar={puede(ctx, 'FACTURACION')} />
+      </>
+    );
+  }
   const lista = await listarAutomatizaciones(ctx);
 
   return (

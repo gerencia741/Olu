@@ -1,7 +1,8 @@
 import 'server-only';
 import { z } from 'zod';
 import { comoEmpresa, comoSistema, type Tx } from '../db.ts';
-import { enEmpresa, puede, type Contexto } from '../contexto.ts';
+import { enEmpresa, puede, tieneAutomatizaciones, type Contexto } from '../contexto.ts';
+import { empresaAlDia } from './suscripcion.ts';
 import { auditar } from './comun.ts';
 import { registrarEvento } from './actividades.ts';
 import { enviarAutomatico } from './conversaciones.ts';
@@ -57,6 +58,8 @@ export async function emitir(
   try {
     creadas = await comoEmpresa(empresaId, async (tx) => {
       let n = 0;
+      // Sin automatizaciones en el plan, o con la cuenta bloqueada, no arranca nada.
+      if (!(await empresaAlDia(tx)).automatizaciones) return 0;
       const tipos = [...new Set(eventos.map((e) => e.tipo))];
       const candidatas = await tx.automatizacion.findMany({
         where: { activa: true, disparador: { in: tipos } },
@@ -192,6 +195,12 @@ async function ejecutar(empresaId: string, id: string): Promise<void> {
     comoEmpresa(empresaId, (tx) =>
       tx.ejecucionAutomatizacion.update({ where: { id }, data: { ...data, registro: registro as object } }),
     );
+
+  // Cuenta bloqueada o plan sin automatizaciones: se pospone, no se pierde.
+  if (!(await comoEmpresa(empresaId, empresaAlDia)).automatizaciones) {
+    await guardar({ tomadaHasta: null, proximaEn: new Date(Date.now() + 6 * 3_600_000) });
+    return;
+  }
 
   // Si alguien la pausó mientras esperaba, no sigue.
   if (!ej.automatizacion.activa) {
@@ -636,6 +645,7 @@ export async function guardarAutomatizacion(
   json: string,
 ): Promise<Estado & { id?: string }> {
   if (!puede(ctx, 'CONFIGURAR')) return { error: 'No tienes permiso para configurar automatizaciones.' };
+  if (!tieneAutomatizaciones(ctx)) return { error: `El plan  no incluye automatizaciones.` };
   let entrada: unknown;
   try {
     entrada = JSON.parse(json);
@@ -666,6 +676,7 @@ export async function guardarAutomatizacion(
 
 export async function activarAutomatizacion(ctx: Contexto, id: string, activa: boolean) {
   if (!puede(ctx, 'CONFIGURAR')) return;
+  if (activa && !tieneAutomatizaciones(ctx)) return;
   await enEmpresa(ctx, async (tx) => {
     await tx.automatizacion.updateMany({ where: { id }, data: { activa } });
     await auditar(ctx, tx, activa ? 'activar' : 'pausar', 'Automatizacion', id);

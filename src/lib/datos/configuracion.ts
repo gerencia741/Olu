@@ -6,6 +6,7 @@ import { auditar, definiciones, texto } from './comun.ts';
 import { claveDesdeEtiqueta, esTipoCampo, type Entidad } from '@/nucleo/campos.ts';
 import { esAlcance, esPermiso, permisosDisponibles, PERMISO_DE_MODULO } from '@/nucleo/permisos.ts';
 import { MODULOS, modulosValidos } from '@/modulos/registro.ts';
+import { ajustarUsuariosFacturados, topeDeUsuarios } from './suscripcion.ts';
 
 export type Resultado = { error?: string; ok?: string };
 
@@ -276,8 +277,10 @@ export async function invitarUsuario(ctx: Contexto, datos: FormData): Promise<Re
     return !!rol && (!supervisorId || !!sup);
   });
   if (!valido) return { error: 'Rol o supervisor inválido' };
+  const tope = await enEmpresa(ctx, (tx) => topeDeUsuarios(ctx, tx));
+  if (tope) return { error: tope };
 
-  return comoSistema(async (tx) => {
+  const r = await comoSistema(async (tx): Promise<Resultado> => {
     const existente = await tx.usuario.findUnique({ where: { email } });
     if (existente) {
       const ya = await tx.membresia.findUnique({ where: { empresaId_usuarioId: { empresaId: ctx.empresaId, usuarioId: existente.id } } });
@@ -298,6 +301,8 @@ export async function invitarUsuario(ctx: Contexto, datos: FormData): Promise<Re
         : `${nombre} agregado. Pásale su clave inicial para que entre.`,
     };
   });
+  if (r.ok) await ajustarUsuariosFacturados(ctx.empresaId);
+  return r;
 }
 
 export async function actualizarMiembro(ctx: Contexto, id: string, datos: FormData): Promise<Resultado> {
@@ -309,9 +314,15 @@ export async function actualizarMiembro(ctx: Contexto, id: string, datos: FormDa
   if (id === ctx.membresiaId && !activo) return { error: 'No puedes desactivarte a ti mismo' };
   if (supervisorId === id) return { error: 'Una persona no puede supervisarse a sí misma' };
 
-  return enEmpresa(ctx, async (tx) => {
+  const r = await enEmpresa(ctx, async (tx): Promise<Resultado> => {
     const rol = await tx.rol.findUnique({ where: { id: rolId } });
     if (!rol) return { error: 'Rol inválido' };
+    const antes = await tx.membresia.findUnique({ where: { id }, select: { activo: true } });
+    if (!antes) return { error: 'Esa persona no está en la empresa' };
+    if (activo && !antes.activo) {
+      const tope = await topeDeUsuarios(ctx, tx);
+      if (tope) return { error: tope };
+    }
     if (id === ctx.membresiaId && !rol.permisos.includes('USUARIOS')) {
       return { error: 'No puedes quitarte a ti mismo el permiso de administrar usuarios' };
     }
@@ -319,6 +330,8 @@ export async function actualizarMiembro(ctx: Contexto, id: string, datos: FormDa
     await auditar(ctx, tx, 'USUARIO_EDITADO', 'Membresia', id, `${rol.nombre}${activo ? '' : ' (desactivado)'}`);
     return { ok: 'Guardado' };
   });
+  if (r.ok) await ajustarUsuariosFacturados(ctx.empresaId);
+  return r;
 }
 
 // ---------- Empresa ----------
@@ -355,6 +368,7 @@ export async function guardarModulos(ctx: Contexto, datos: FormData): Promise<Re
   const sin = exigir(ctx, 'CONFIGURAR');
   if (sin) return sin;
   const modulos = modulosValidos(datos.getAll('modulos').map(String));
+  if (modulos.length && !ctx.suscripcion.plan.modulos) return { error: `El plan ${ctx.suscripcion.plan.nombre} no incluye módulos por industria.` };
   const nuevos = modulos.filter((m) => !ctx.empresa.modulos.includes(m));
   return enEmpresa(ctx, async (tx) => {
     await tx.empresa.update({ where: { id: ctx.empresaId }, data: { modulos } });

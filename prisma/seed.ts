@@ -37,6 +37,8 @@ async function financialFreedom() {
     slug: 'financial-freedom',
     plantilla: SEGUROS,
     admin: persona('gerencia@titania.com.ec', 'Gerencia'),
+    // La empresa dueña de olú no paga.
+    suscripcion: { planCodigo: 'EMPRESA', estado: 'CORTESIA' },
   });
 
   await comoSistema(async (tx) => {

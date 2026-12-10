@@ -236,6 +236,35 @@ test('pólizas, tablas de comisión, PDFs y depósitos tampoco cruzan de empresa
   );
 });
 
+test('cada empresa ve solo su suscripción y no puede cambiarla', async () => {
+  // El alta deja una prueba gratis del plan Profesional.
+  const propia = await conEmpresa(A, (tx) => tx.suscripcion.findMany({ include: { plan: true } }));
+  assert.equal(propia.length, 1);
+  assert.equal(propia[0].empresaId, A.empresaId);
+  assert.equal(propia[0].estado, 'PRUEBA');
+  assert.equal(propia[0].plan.codigo, 'PROFESIONAL');
+  assert.ok(propia[0].pruebaHasta && propia[0].pruebaHasta > new Date());
+
+  // La de B no se ve ni conociendo su empresa.
+  assert.equal(await conEmpresa(A, (tx) => tx.suscripcion.count({ where: { empresaId: B.empresaId } })), 0);
+
+  // Ni la propia se puede tocar: plan y estado solo los cambian el alta, Stripe y la consola.
+  await assert.rejects(
+    conEmpresa(A, (tx) => tx.suscripcion.updateMany({ data: { estado: 'CORTESIA' } })),
+    /permission denied/,
+  );
+  await assert.rejects(
+    conEmpresa(A, (tx) => tx.suscripcion.create({ data: { empresaId: A.empresaId, planId: propia[0].planId, estado: 'CORTESIA' } })),
+    /permission denied/,
+  );
+  await assert.rejects(conEmpresa(A, (tx) => tx.plan.updateMany({ data: { precioUsuario: 0 } })), /permission denied/);
+
+  // El catálogo de planes se lee; los eventos de Stripe no.
+  assert.ok((await conEmpresa(A, (tx) => tx.plan.count())) >= 3);
+  await assert.rejects(conEmpresa(A, (tx) => tx.eventoStripe.count()), /permission denied/);
+  assert.equal((await comoSistema((tx) => tx.suscripcion.findUniqueOrThrow({ where: { empresaId: A.empresaId } }))).estado, 'PRUEBA');
+});
+
 test('la aplicacion nunca puede leer las claves de los usuarios', async () => {
   await assert.rejects(
     conEmpresa(A, (tx) => tx.usuario.findUnique({ where: { id: A.usuarioId }, select: { passwordHash: true } })),

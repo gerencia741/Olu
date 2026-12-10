@@ -397,3 +397,50 @@ tfoot th { border-top: 1px solid var(--borde); }
 ul.modulos { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 ul.modulos li p { margin: 6px 0 0 26px; }
 .tabla-polizas td:first-child strong { white-space: nowrap; }
+
+/* ---------- Venta: planes, aviso de la cuenta, consola ---------- */
+.aviso-cuenta { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; background: var(--olu-rosa); color: var(--olu-morado); border-radius: 10px; padding: 9px 14px; margin: 0 0 18px; font-size: 14px; }
+.aviso-cuenta a { font-weight: 650; color: inherit; }
+.aviso-cuenta.urgente { background: #fde8e6; color: #8c2116; }
+.planes { list-style: none; padding: 0; margin: 0 0 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.planes > li { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; }
+.planes > li.actual { border-color: var(--primario); box-shadow: 0 0 0 1px var(--primario); }
+.planes h3 { margin: 0; font-size: 18px; }
+.planes .precio { font-size: 26px; font-weight: 650; margin: 0; letter-spacing: -0.02em; }
+.planes .precio small { font-size: 13px; font-weight: 400; color: var(--texto-suave); letter-spacing: 0; }
+.planes p { margin: 0; }
+.planes .incluye { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 3px; font-size: 14px; }
+.planes .incluye li::before { content: '✓ '; color: var(--exito); font-weight: 700; }
+.planes .incluye li.no { color: var(--texto-suave); text-decoration: line-through; }
+.planes .incluye li.no::before { content: '– '; color: var(--texto-suave); }
+.planes .formulario, .planes .boton { margin-top: auto; }
+.planes .boton { text-align: center; }
+.etiqueta-actual { margin-top: auto !important; font-weight: 650; color: var(--primario); }
+.fuera-del-plan { display: grid; gap: 10px; justify-items: start; max-width: 520px; }
+.fuera-del-plan p { margin: 0; }
+.formulario.en-linea { margin: 0; }
+.acceso .caja.ancha { max-width: 460px; }
+.pie-acceso { text-align: center; font-size: 14px; color: var(--texto-suave); margin: 18px 0 0; }
+.precios-publico { max-width: 1040px; margin: 0 auto; padding: 28px 20px 60px; }
+.precios-publico header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px; }
+.precios-publico h1 { font-size: 34px; text-align: center; margin: 0 0 10px; letter-spacing: -0.02em; }
+.precios-publico .lema { text-align: center; color: var(--texto-suave); max-width: 620px; margin: 0 auto 32px; }
+.consola { min-height: 100vh; }
+.barra-consola { display: flex; align-items: center; gap: 18px; padding: 12px 24px; background: var(--olu-morado); color: #fff; flex-wrap: wrap; }
+.barra-consola nav { display: flex; gap: 14px; flex: 1; }
+.barra-consola a { color: var(--olu-rosa); text-decoration: none; font-size: 14px; }
+.barra-consola .tenue { color: #d8cde6; font-size: 13px; }
+.consola .contenido { max-width: 1120px; margin: 0 auto; }
+.estado-cuenta { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #eceef1; color: var(--texto-suave); }
+.estado-cuenta.activa, .estado-cuenta.cortesia { background: #e3f5ec; color: var(--exito); }
+.estado-cuenta.prueba { background: var(--primario-suave); color: var(--primario); }
+.estado-cuenta.pago_pendiente { background: #fff4dc; color: #8a5a00; }
+.estado-cuenta.bloqueada { background: #fde8e6; color: #8c2116; }
+.lista-simple { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; font-size: 14px; }
+.planes-consola { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; }
+.panel.relleno, .planes-consola > li, .fuera-del-plan, .consola .dos-columnas > .panel, .consola section.panel { padding: 18px 20px; }
+.consola section.panel { margin-top: 18px; }
+.consola .dos-columnas > .panel { margin-top: 0; }
+.planes-consola h2 { margin-top: 0; }
+.bienvenida { margin: 0 0 18px; display: grid; gap: 6px; } .bienvenida p { margin: 0; }
+.pago-portal { display: grid; gap: 8px; justify-items: start; margin: 0 0 18px; } .pago-portal p { margin: 0; } .pago-portal .formulario { width: min(100%, 460px); } .pago-portal .formulario button { justify-self: start; }

@@ -20,7 +20,7 @@ export function Formulario({
   limpiarAlGuardar = false,
 }: {
   accion: Accion;
-  children: React.ReactNode;
+  children?: React.ReactNode;
   boton?: string;
   className?: string;
   limpiarAlGuardar?: boolean;
