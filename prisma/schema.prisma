@@ -70,6 +70,7 @@ model Empresa {
   plantillasCorreo  PlantillaCorreo[]
   documentosCobro   DocumentoCobro[]
   cobrosRecurrentes CobroRecurrente[]
+  calendariosConectados CalendarioConectado[]
   pagos             Pago[]
   intentosPago      IntentoPago[]
   proveedoresPago   ProveedorPago[]
@@ -130,6 +131,7 @@ model Membresia {
   plantillasCorreo   PlantillaCorreo[]
   documentosCobro    DocumentoCobro[]
   cobrosRecurrentes  CobroRecurrente[]
+  calendarioConectado CalendarioConectado?
   pagosRegistrados   Pago[]
 
   @@unique([empresaId, usuarioId])
@@ -610,11 +612,44 @@ model Cita {
   /// EQUIPO (la agendo alguien) | RESERVA (la reservo el cliente)
   origen String   @default("EQUIPO")
 
+  /// Copia en el calendario de Google u Outlook de quien atiende.
+  eventoExterno    String?
+  /// Conexión (CalendarioConectado) donde está esa copia.
+  eventoConexionId String?
+  /// Hay un cambio que falta llevar al calendario externo.
+  porSincronizar   Boolean  @default(false)
+
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 
   @@index([empresaId, responsableId, inicio])
+  @@index([porSincronizar])
   @@index([empresaId, contactoId])
+}
+
+/// Google Calendar u Outlook de una persona del equipo: sus ocupados cuentan
+/// para las reservas y sus citas de olú se copian allá.
+model CalendarioConectado {
+  id          String    @id @default(cuid())
+  empresaId   String
+  empresa     Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  membresiaId String    @unique
+  membresia   Membresia @relation(fields: [membresiaId], references: [id], onDelete: Cascade)
+  /// GOOGLE | MICROSOFT
+  proveedor   String
+  /// Correo de la cuenta conectada.
+  cuenta      String
+  /// Tokens cifrados con CIFRADO_SECRET: { refresco, acceso, expira }.
+  credenciales String
+  leerOcupados  Boolean  @default(true)
+  escribirCitas Boolean  @default(true)
+  /// CONECTADO | ERROR (hay que volver a conectar)
+  estado      String    @default("CONECTADO")
+  ultimoError String?
+  usadoEn     DateTime?
+  creadoEn    DateTime  @default(now())
+
+  @@index([empresaId])
 }
 
 /// Formulario publico (/f/<empresa>/<slug>) que crea o completa contactos.

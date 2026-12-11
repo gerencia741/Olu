@@ -5,6 +5,7 @@ import { auditar, responsablesAsignables, texto } from './comun.ts';
 import { registrarEvento } from './actividades.ts';
 import { emitir } from './automatizaciones.ts';
 import { contactoDesdeAfuera, empresaPorSlug, leerPersona, revisarEnvio } from './publico.ts';
+import { llevarAlCalendario, ocupadosExternos } from './calendarios-conectados.ts';
 import type { Evento } from '@/automatizaciones/reglas.ts';
 import {
   elegirPersona,
@@ -161,6 +162,7 @@ export async function agendarCita(ctx: Contexto, datos: FormData): Promise<Estad
         lugar: texto(datos, 'lugar').slice(0, 300) || null,
         notas: texto(datos, 'notas').slice(0, 2000) || null,
         origen: 'EQUIPO',
+        porSincronizar: true,
       },
       select: { id: true },
     });
@@ -169,16 +171,19 @@ export async function agendarCita(ctx: Contexto, datos: FormData): Promise<Estad
     eventos.push({ tipo: 'CITA_AGENDADA', contactoId: contacto.id, citaId: cita.id, calendarioId: null });
     return { ok: `Cita agendada para el ${mostrarFechaHora(inicio, zona)}.` };
   });
+  await llevarAlCalendario(ctx.empresaId, eventos.find((e) => e.tipo === 'CITA_AGENDADA')?.citaId);
   await emitir(ctx.empresaId, eventos);
   return r;
 }
 
 export async function cambiarEstadoCita(ctx: Contexto, id: string, estado: string): Promise<boolean> {
   if (!esEstadoCita(estado)) return false;
-  return enEmpresa(ctx, async (tx) => {
+  let cambio = false;
+  const r = await enEmpresa(ctx, async (tx) => {
     const c = await alcanzable(ctx, tx, id);
     if (!c || c.estado === estado) return !!c;
-    await tx.cita.update({ where: { id }, data: { estado } });
+    cambio = true;
+    await tx.cita.update({ where: { id }, data: { estado, porSincronizar: true } });
     const titulos: Record<EstadoCita, string> = {
       PROGRAMADA: 'Cita reactivada',
       REALIZADA: 'Cita realizada',
@@ -190,13 +195,15 @@ export async function cambiarEstadoCita(ctx: Contexto, id: string, estado: strin
     if (estado === 'CANCELADA' || estado === 'PROGRAMADA') await despertarRecordatorios(tx, id);
     return true;
   });
+  if (cambio) await llevarAlCalendario(ctx.empresaId, id);
+  return r;
 }
 
 export async function reprogramarCita(ctx: Contexto, id: string, datos: FormData): Promise<Estado> {
   const zona = ctx.empresa.zonaHoraria;
   const inicio = localAUtc(texto(datos, 'inicio'), zona);
   if (!inicio || !/T\d{2}:\d{2}$/.test(texto(datos, 'inicio'))) return { error: 'Elige el día y la hora.' };
-  return enEmpresa(ctx, async (tx) => {
+  const r = await enEmpresa(ctx, async (tx): Promise<Estado> => {
     const c = await alcanzable(ctx, tx, id);
     if (!c) return { error: 'Cita no encontrada.' };
     const fin = new Date(inicio.getTime() + (c.fin.getTime() - c.inicio.getTime()));
@@ -204,7 +211,7 @@ export async function reprogramarCita(ctx: Contexto, id: string, datos: FormData
       const otra = await choque(tx, c.responsableId, inicio, fin, id);
       if (otra) return { error: `A esa hora ya hay otra cita: «${otra.titulo}».` };
     }
-    await tx.cita.update({ where: { id }, data: { inicio, fin, estado: 'PROGRAMADA' } });
+    await tx.cita.update({ where: { id }, data: { inicio, fin, estado: 'PROGRAMADA', porSincronizar: true } });
     await registrarEvento(ctx, tx, {
       contactoId: c.contactoId,
       titulo: `Cita movida: ${c.titulo}`,
@@ -213,6 +220,8 @@ export async function reprogramarCita(ctx: Contexto, id: string, datos: FormData
     await despertarRecordatorios(tx, id);
     return { ok: `Movida al ${mostrarFechaHora(inicio, zona)}.` };
   });
+  if (r.ok) await llevarAlCalendario(ctx.empresaId, id);
+  return r;
 }
 
 /** Las automatizaciones que esperan esta cita vuelven a mirarla ahora (nueva hora o cancelada). */
@@ -260,10 +269,15 @@ export async function personasActivas(ctx: Contexto) {
     (
       await tx.membresia.findMany({
         where: { activo: true },
-        select: { id: true, usuario: { select: { nombre: true } } },
+        select: { id: true, usuario: { select: { nombre: true } }, calendarioConectado: { select: { proveedor: true, estado: true, leerOcupados: true } } },
         orderBy: { usuario: { nombre: 'asc' } },
       })
-    ).map((m) => ({ id: m.id, nombre: m.usuario.nombre })),
+    ).map((m) => {
+      const k = m.calendarioConectado;
+      // Para avisar en el calendario de reservas qué agendas externas cuentan.
+      const calendario = k ? `${k.proveedor === 'GOOGLE' ? 'Google Calendar' : 'Outlook'}${k.estado !== 'CONECTADO' ? ' (hay que volver a conectarlo)' : !k.leerOcupados ? ' (sin leer ocupados)' : ''}` : null;
+      return { id: m.id, nombre: m.usuario.nombre, calendario };
+    }),
   );
 }
 
@@ -366,12 +380,19 @@ function reglasDe(c: { horario: unknown; duracionMin: number; margenMin: number;
   };
 }
 
-async function ocupacion(tx: Tx, personas: string[], desde: Date, hasta: Date): Promise<Ocupado[]> {
+/** Citas de olú más lo ocupado en los calendarios conectados (que se consulta antes, fuera de la transacción). */
+async function ocupacion(tx: Tx, personas: string[], desde: Date, hasta: Date, externos: Ocupado[] = []): Promise<Ocupado[]> {
   const filas = await tx.cita.findMany({
     where: { responsableId: { in: personas }, estado: ACTIVA, inicio: { lt: hasta }, fin: { gt: desde } },
     select: { responsableId: true, inicio: true, fin: true },
   });
-  return filas.map((f) => ({ personaId: f.responsableId!, inicio: f.inicio, fin: f.fin }));
+  return [...filas.map((f) => ({ personaId: f.responsableId!, inicio: f.inicio, fin: f.fin })), ...externos.filter((e) => personas.includes(e.personaId))];
+}
+
+/** Quién atiende en un calendario de reservas (para pedir sus ocupados antes de la transacción). */
+async function personasDe(empresaId: string, slug: string): Promise<string[]> {
+  const c = await comoEmpresa(empresaId, (tx) => tx.calendario.findFirst({ where: { slug, activo: true }, select: { personas: true } }));
+  return c?.personas ?? [];
 }
 
 const DIAS_VISTA = 7;
@@ -380,6 +401,14 @@ const DIAS_VISTA = 7;
 export async function calendarioPublico(empresaSlug: string, slug: string, desdePedido?: string) {
   const empresa = await empresaPorSlug(empresaSlug);
   if (!empresa) return null;
+  const hoyPedido = diaLocal(new Date(), empresa.zonaHoraria);
+  const desdeExterno = localAUtc(`${desdePedido && /^\d{4}-\d{2}-\d{2}$/.test(desdePedido) && desdePedido > hoyPedido ? desdePedido : hoyPedido}T00:00`, empresa.zonaHoraria)!;
+  const externos = await ocupadosExternos(
+    empresa.id,
+    await personasDe(empresa.id, slug),
+    new Date(desdeExterno.getTime() - 86_400_000),
+    new Date(desdeExterno.getTime() + (DIAS_VISTA + 1) * 86_400_000),
+  );
   return comoEmpresa(empresa.id, async (tx) => {
     const c = await tx.calendario.findFirst({ where: { slug, activo: true } });
     if (!c) return null;
@@ -393,7 +422,7 @@ export async function calendarioPublico(empresaSlug: string, slug: string, desde
     if (desde > ultimo) desde = ultimo;
     const inicioRango = localAUtc(`${desde}T00:00`, empresa.zonaHoraria)!;
     const finRango = localAUtc(`${sumarDias(desde, DIAS_VISTA)}T00:00`, empresa.zonaHoraria)!;
-    const ocupado = await ocupacion(tx, reglas.personas, new Date(inicioRango.getTime() - 86_400_000), new Date(finRango.getTime() + 86_400_000));
+    const ocupado = await ocupacion(tx, reglas.personas, new Date(inicioRango.getTime() - 86_400_000), new Date(finRango.getTime() + 86_400_000), externos);
     const dias = espaciosDesde(desde, DIAS_VISTA, reglas, ocupado, ahora).map((d) => ({
       dia: d.dia,
       espacios: d.espacios.map((e) => e.inicio.toISOString()),
@@ -424,6 +453,9 @@ export async function reservar(empresaSlug: string, slug: string, datos: FormDat
   const zona = empresa.zonaHoraria;
   if (filtro && 'robot' in filtro) return { ok: 'Listo.', confirmada: { cuando: mostrarFechaHora(inicio, zona), con: null, lugar: null } };
 
+  // Lo ocupado en Google u Outlook se consulta antes (es por la red y no debe alargar el bloqueo).
+  const externos = await ocupadosExternos(empresa.id, await personasDe(empresa.id, slug), new Date(inicio.getTime() - 86_400_000), new Date(inicio.getTime() + 2 * 86_400_000));
+
   const eventos: Evento[] = [];
   const r = await comoEmpresa(empresa.id, async (tx): Promise<ResultadoReserva> => {
     // Dos personas reservando a la vez no pueden quedarse con el mismo espacio.
@@ -433,7 +465,7 @@ export async function reservar(empresaSlug: string, slug: string, datos: FormDat
     const activos = await tx.membresia.findMany({ where: { id: { in: c.personas }, activo: true }, select: { id: true } });
     const reglas = { ...reglasDe(c, zona), personas: c.personas.filter((p) => activos.some((x) => x.id === p)) };
     const dia = diaLocal(inicio, zona);
-    const ocupado = await ocupacion(tx, reglas.personas, new Date(inicio.getTime() - 86_400_000), new Date(inicio.getTime() + 2 * 86_400_000));
+    const ocupado = await ocupacion(tx, reglas.personas, new Date(inicio.getTime() - 86_400_000), new Date(inicio.getTime() + 2 * 86_400_000), externos);
     const espacio = espaciosDelDia(dia, reglas, ocupado, new Date()).find((e) => e.inicio.getTime() === inicio.getTime());
     if (!espacio) return { error: 'Ese horario se acaba de ocupar. Elige otro, por favor.' };
 
@@ -466,6 +498,7 @@ export async function reservar(empresaSlug: string, slug: string, datos: FormDat
         lugar: c.lugar,
         notas,
         origen: 'RESERVA',
+        porSincronizar: true,
       },
       select: { id: true },
     });
@@ -474,6 +507,7 @@ export async function reservar(empresaSlug: string, slug: string, datos: FormDat
     const con = await tx.membresia.findUnique({ where: { id: responsableId }, select: { usuario: { select: { nombre: true } } } });
     return { ok: 'Reservada.', confirmada: { cuando, con: con?.usuario.nombre ?? null, lugar: c.lugar } };
   });
+  await llevarAlCalendario(empresa.id, eventos.find((e) => e.tipo === 'CITA_AGENDADA')?.citaId);
   await emitir(empresa.id, eventos);
   return r;
 }

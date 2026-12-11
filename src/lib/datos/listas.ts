@@ -313,7 +313,8 @@ export async function fusionarContactos(ctx: Contexto, principalId: string, otro
     await tx.oportunidad.updateMany(mover);
     await tx.actividad.updateMany(mover);
     await tx.conversacion.updateMany(mover);
-    await tx.cita.updateMany(mover);
+    // Las citas cambian de nombre de contacto: se vuelven a copiar al calendario externo.
+    await tx.cita.updateMany({ ...mover, data: { ...mover.data, porSincronizar: true } });
     await tx.envioFormulario.updateMany(mover);
     await tx.poliza.updateMany(mover);
     await tx.ejecucionAutomatizacion.updateMany(mover);

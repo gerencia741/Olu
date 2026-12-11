@@ -22,6 +22,18 @@
         "IA_SIMULADA": "1",
         "IA_ESPERA_MS": "1500"
       }
+    },
+    {
+      "name": "calendario-simulado",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 3000,
+      "env": {
+        "CALENDARIO_SIMULADO": "1"
+      }
     }
   ]
 }

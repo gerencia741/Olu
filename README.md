@@ -195,6 +195,8 @@ demostración con una clave conocida.
 | `CRON_SECRET` | solo si apagas los procesos internos (paso 6) |
 | `ANTHROPIC_API_KEY` | para el asistente de IA en las conversaciones (*Asistente de IA*). Sin ella, la IA no aparece. |
 | `IA_TOPE_MES` | usos de IA por empresa al mes (por defecto 1500) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | para que cada persona conecte su Google Calendar (*Agenda con Google Calendar y Outlook*) |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | ídem para Outlook / Microsoft 365 |
 
 Al arrancar en producción olú revisa estas variables: si falta algo esencial
 (`URL_PUBLICA` con https, los secretos, el correo del sistema, Stripe a
@@ -353,6 +355,13 @@ Con `AUTOMATIZACIONES_PROCESO=apagado`, `CORREO_PROCESO=apagado` y
    la API oficial de Meta; respuestas dentro de las 24 h (7 días con *Human
    Agent*), avisos de entregado y leído, automatizaciones y asistente de IA
    también ahí. Sin campañas, porque Meta no las permite.
+16. **Cobros recurrentes** ✓: mensualidades, planes y cuotas que olú emite
+   solo cada periodo y manda por WhatsApp o correo; tarjeta guardada con
+   Stripe para cobrarlos solos; recordatorio y disparador *un cobro vence sin
+   pagarse*; ingreso recurrente al mes.
+17. **Agenda con Google Calendar y Outlook** ✓: cada persona conecta su
+   calendario; lo ocupado allá no se ofrece en las reservas en línea y sus
+   citas de olú se copian allá (y se mueven o se borran con ellas).
 
 ## Contactos: importar, exportar y listas
 
@@ -658,6 +667,42 @@ identificador de la empresa:
   HTML.
 - Los campos confidenciales que pide un formulario se guardan como cualquier
   otro; en las respuestas solo los ve quien puede ver datos sensibles.
+
+### Agenda con Google Calendar y Outlook
+
+Cada persona, en *Agenda → Mi calendario*, conecta su Google Calendar o su
+Outlook (Microsoft 365, Outlook.com, Hotmail). Desde ahí:
+
+- **Ocupados**: en las reservas en línea no se ofrecen las horas que tiene
+  ocupadas allá. olú pide solo la disponibilidad (libre/ocupado), no el
+  contenido de sus eventos. Se consulta antes del candado de la reserva y se
+  guarda un minuto en memoria; si el calendario no responde, la reserva sigue
+  sin él y queda anotado el error.
+- **Copias**: sus citas (agendadas o reservadas) se crean en su calendario con
+  el nombre del cliente y el enlace a la ficha; al moverlas cambian, al
+  cancelarlas se borran. Si algo falla se reintenta cada minuto por un día.
+- Si se quita el permiso, *Mi calendario* pide volver a conectar. Los tokens
+  van cifrados con `CIFRADO_SECRET`.
+
+Las apps de OAuth son de olú (una para todas las empresas):
+
+1. **Google**: en Google Cloud crea un proyecto, habilita *Google Calendar
+   API*, configura la pantalla de consentimiento (externa) con los permisos
+   `calendar.events` y `calendar.freebusy` y crea un *ID de cliente OAuth*
+   de tipo *Aplicación web* con la URI de redirección
+   `<URL_PUBLICA>/api/calendarios/google/vuelta`. Para usarlo con cualquier
+   cuenta, Google pide verificar la app (son permisos sensibles); mientras
+   tanto solo entran los usuarios de prueba que agregues.
+2. **Microsoft**: en Microsoft Entra → *Registros de aplicaciones*, una app
+   para *cuentas de cualquier organización y cuentas personales*, plataforma
+   *Web* con la URI `<URL_PUBLICA>/api/calendarios/microsoft/vuelta`,
+   permisos delegados `Calendars.ReadWrite`, `User.Read` y
+   `offline_access`, y un secreto de cliente (vence: anota cuándo).
+3. Pon `GOOGLE_CLIENT_ID/SECRET` y `MICROSOFT_CLIENT_ID/SECRET`. Sin ellas
+   el botón de ese proveedor no aparece.
+
+En desarrollo, `CALENDARIO_SIMULADO=1` hace como si el proveedor respondiera
+(sin salir a la red).
 
 ## Pólizas y comisiones (módulo de seguros)
 

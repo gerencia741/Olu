@@ -12,6 +12,7 @@ import { sincronizarCorreo } from './lib/datos/canales.ts';
 import { procesarCampanas } from './lib/datos/campanas.ts';
 import { revisarIntentosPago } from './lib/datos/cobros-publico.ts';
 import { procesarCobrosRecurrentes } from './lib/datos/cobros-recurrentes.ts';
+import { sincronizarPendientes } from './lib/datos/calendarios-conectados.ts';
 
 const marca = globalThis as unknown as {
   procesoAutomatizaciones?: ReturnType<typeof setInterval>;
@@ -29,6 +30,8 @@ if (process.env.AUTOMATIZACIONES_PROCESO !== 'apagado' && !marca.procesoAutomati
     revisarIntentosPago().catch((e) => console.error('[cobros]', e));
     // Cobros recurrentes que les toca salir y cobros vencidos (cada minuto).
     procesarCobrosRecurrentes().catch((e) => console.error('[recurrentes]', e));
+    // Citas que faltan llevar a Google Calendar u Outlook.
+    sincronizarPendientes().catch((e) => console.error('[calendarios]', e));
   }, cadaMs);
 }
 

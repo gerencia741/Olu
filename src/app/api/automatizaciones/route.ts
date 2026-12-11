@@ -8,6 +8,7 @@ import { procesarPendientes, revisarDisparadoresDeTiempo } from '@/lib/datos/aut
 import { procesarCampanas } from '@/lib/datos/campanas.ts';
 import { revisarIntentosPago } from '@/lib/datos/cobros-publico.ts';
 import { procesarCobrosRecurrentes } from '@/lib/datos/cobros-recurrentes.ts';
+import { sincronizarPendientes } from '@/lib/datos/calendarios-conectados.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +25,7 @@ export async function POST(pedido: Request) {
   const porTiempo = await revisarDisparadoresDeTiempo();
   const ejecutadas = await procesarPendientes();
   const enviadosCampanas = await procesarCampanas();
-  return Response.json({ ejecutadas, porTiempo, enviadosCampanas, pagosConfirmados: await revisarIntentosPago(), cobrosRecurrentes: await procesarCobrosRecurrentes() });
+  return Response.json({ ejecutadas, porTiempo, enviadosCampanas, pagosConfirmados: await revisarIntentosPago(), cobrosRecurrentes: await procesarCobrosRecurrentes(), citasAlCalendario: await sincronizarPendientes() });
 }
 
 export const GET = POST;

@@ -37,6 +37,13 @@ export function revisarEntorno(env: Entorno, produccion: boolean): RevisionEntor
   if (!hay('ANTHROPIC_API_KEY')) avisos.push('Sin ANTHROPIC_API_KEY: el asistente de IA de las conversaciones no aparece.');
   if (produccion && env.IA_SIMULADA === '1') avisos.push('IA_SIMULADA no hace nada en producción.');
 
+  // Calendarios externos: el id y el secreto de cada app de OAuth van juntos.
+  for (const [p, nombre] of [['GOOGLE', 'Google Calendar'], ['MICROSOFT', 'Outlook']] as const) {
+    if (hay(`${p}_CLIENT_ID`) !== hay(`${p}_CLIENT_SECRET`)) errores.push(`${nombre} necesita ${p}_CLIENT_ID y ${p}_CLIENT_SECRET juntas.`);
+    else if (!hay(`${p}_CLIENT_ID`) && env.CALENDARIO_SIMULADO !== '1') avisos.push(`Sin ${p}_CLIENT_ID: nadie puede conectar ${nombre} a su agenda.`);
+  }
+  if (produccion && env.CALENDARIO_SIMULADO === '1') avisos.push('CALENDARIO_SIMULADO no hace nada en producción.');
+
   if (!hay('CORREO_SMTP_HOST') || !hay('CORREO_REMITENTE')) {
     (produccion ? errores : avisos).push(
       'Sin correo del sistema (CORREO_SMTP_HOST y CORREO_REMITENTE): no salen los enlaces de recuperar contraseña ni de confirmar correo.',

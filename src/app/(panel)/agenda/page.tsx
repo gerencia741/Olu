@@ -45,6 +45,11 @@ export default async function PaginaAgenda({ searchParams }: { searchParams: Pro
             )}
           </p>
         </div>
+        <div className="fila-acciones">
+          <Link className="boton secundario" href="/agenda/calendario">
+            Mi calendario (Google / Outlook)
+          </Link>
+        </div>
       </div>
 
       <div className="barra-agenda">

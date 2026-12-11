@@ -228,6 +228,22 @@ test('cotizaciones, cobros, pagos y formas de pago tampoco cruzan de empresa', a
   });
 });
 
+test('los calendarios conectados (y sus tokens) no cruzan de empresa', async () => {
+  const deB = await comoEmpresa(B.empresaId, async (tx) => {
+    const m = await tx.membresia.findFirstOrThrow({ where: { usuarioId: B.usuarioId } });
+    return tx.calendarioConectado.create({ data: { empresaId: B.empresaId, membresiaId: m.id, proveedor: 'GOOGLE', cuenta: 'b@prueba.test', credenciales: 'v1:x:y:z' } });
+  });
+  assert.equal(await conEmpresa(A, (tx) => tx.calendarioConectado.count({ where: { id: deB.id } })), 0);
+  const cambiados = await conEmpresa(A, (tx) => tx.calendarioConectado.updateMany({ where: { id: deB.id }, data: { estado: 'ERROR' } }));
+  assert.equal(cambiados.count, 0);
+  await assert.rejects(
+    conEmpresa(A, (tx) =>
+      tx.calendarioConectado.create({ data: { empresaId: B.empresaId, membresiaId: deB.membresiaId, proveedor: 'GOOGLE', cuenta: 'x', credenciales: 'x' } }),
+    ),
+  );
+  await comoEmpresa(B.empresaId, (tx) => tx.calendarioConectado.delete({ where: { id: deB.id } }));
+});
+
 test('los cobros recurrentes no cruzan de empresa', async () => {
   const deB = await comoEmpresa(B.empresaId, (tx) =>
     tx.cobroRecurrente.create({

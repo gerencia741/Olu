@@ -100,6 +100,22 @@ Estas direcciones son públicas: ábrelas en una ventana de incógnito.
 | 7.4 | <http://localhost:3000/p/financial-freedom/seguro-de-vida> | La página con su formulario |
 | 7.5 | Captura → crea tu propio formulario y copia el código para incrustarlo | Te da el enlace y el `<iframe>` |
 
+## 7b. Agenda con Google Calendar y Outlook
+
+En desarrollo arranca con `CALENDARIO_SIMULADO=1` (no habla con Google ni con Microsoft: todos los días hay algo ocupado de 12:00 a 13:00 hora de Ecuador). Con las apps de OAuth reales, usa tu propia cuenta.
+
+| # | Haz esto | Debería pasar |
+|---|---|---|
+| 7b.1 | Agenda → *Mi calendario (Google / Outlook)* → *Conectar Google Calendar* | Vuelve con *Listo: Google Calendar (…) quedó conectado* y muestra la cuenta |
+| 7b.2 | Captura → un calendario de reservas donde atiendas tú | Junto a tu nombre dice *· Google Calendar* |
+| 7b.3 | Abre su enlace de reserva en incógnito | No ofrece las horas que tienes ocupadas en tu calendario (en simulado, las 12:00) |
+| 7b.4 | Reserva una hora | La cita aparece en tu Google Calendar con el nombre del cliente y el enlace a la ficha |
+| 7b.5 | En Agenda, *Mover* la cita | Cambia de hora allá también |
+| 7b.6 | *Cancelar* la cita | Desaparece de tu calendario |
+| 7b.7 | Quita la casilla *Lo que tengo ocupado allá…* y guarda | La reserva vuelve a ofrecer esas horas |
+| 7b.8 | *Desconectar* | Pide confirmación; las citas ya copiadas se quedan allá |
+| 7b.9 | En la cuenta de Google, quita el permiso a olú y reserva otra cita | *Mi calendario* dice *Hay que volver a conectar*; la reserva funciona igual |
+
 ## 8. Automatizaciones
 
 | # | Haz esto | Debería pasar |

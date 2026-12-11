@@ -26,7 +26,7 @@ export function FormularioCalendario({
 }: {
   id: string | null;
   c: DatosCalendario;
-  personas: { id: string; nombre: string }[];
+  personas: { id: string; nombre: string; calendario?: string | null }[];
 }) {
   return (
     <Formulario accion={guardarCal.bind(null, id)} boton={id ? 'Guardar' : 'Crear calendario'}>
@@ -74,9 +74,13 @@ export function FormularioCalendario({
           <label key={p.id} className="casilla-texto">
             <input type="checkbox" name="personas" value={p.id} defaultChecked={c.personas.includes(p.id)} />
             {p.nombre}
+            {p.calendario && <span className="tenue"> · {p.calendario}</span>}
           </label>
         ))}
-        <p className="ayuda">Cada reserva va a alguien libre a esa hora; si hay varios, al que tenga menos citas ese día.</p>
+        <p className="ayuda">
+          Cada reserva va a alguien libre a esa hora; si hay varios, al que tenga menos citas ese día. Si alguien conectó su Google Calendar u
+          Outlook (Agenda → Mi calendario), lo que tiene ocupado allá tampoco se ofrece.
+        </p>
       </fieldset>
 
       <fieldset className="horario">
