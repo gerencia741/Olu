@@ -193,6 +193,8 @@ demostración con una clave conocida.
 | `ADMIN_PLATAFORMA` | tu correo (y el de quien más administre olú) |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | cuando conectes Stripe (*Venta y cobro*) |
 | `CRON_SECRET` | solo si apagas los procesos internos (paso 6) |
+| `ANTHROPIC_API_KEY` | para el asistente de IA en las conversaciones (*Asistente de IA*). Sin ella, la IA no aparece. |
+| `IA_TOPE_MES` | usos de IA por empresa al mes (por defecto 1500) |
 
 Al arrancar en producción olú revisa estas variables: si falta algo esencial
 (`URL_PUBLICA` con https, los secretos, el correo del sistema, Stripe a
@@ -339,6 +341,13 @@ Con `AUTOMATIZACIONES_PROCESO=apagado`, `CORREO_PROCESO=apagado` y
    transferencia; pagos parciales y registrados a mano; disparadores *un
    cliente paga un cobro* y *un cliente acepta una cotización*; *Cobrado* en
    Reportes. No emite facturas tributarias.
+14. **Asistente de IA en las conversaciones** ✓: cada empresa le cuenta a la
+   IA lo que sabe de su negocio; en *solo sugiere* propone respuestas que una
+   persona revisa, y en *responde sola* contesta por WhatsApp y correo, pone
+   etiquetas según criterios de la empresa y pasa la conversación al equipo
+   cuando hace falta (disparador *la IA pasa una conversación a una
+   persona*). Resumen de la conversación como nota. Viene con los planes que
+   traen automatizaciones.
 
 ## Contactos: importar, exportar y listas
 
@@ -545,6 +554,34 @@ cuenta de la empresa; olú no lo toca. Las claves se guardan cifradas.
 
 En producción `URL_PUBLICA` debe ser la dirección real: con ella se arman los
 enlaces y las URL de vuelta.
+
+## Asistente de IA
+
+Configuración → **IA**. Usa Claude (Anthropic) con la clave de olú
+(`ANTHROPIC_API_KEY`); cada empresa no necesita cuenta propia.
+
+- **Lo que sabe**: lo escribe la empresa (horarios, precios, preguntas
+  frecuentes). La IA no inventa lo que no esté ahí: lo pasa al equipo.
+- **Solo sugiere**: en cada conversación aparece *Sugerir respuesta con IA*.
+- **Responde sola**: espera unos segundos por si el cliente sigue
+  escribiendo y contesta todo junto. Se pausa en esa conversación cuando
+  alguien del equipo escribe, cuando el cliente pide una persona o se queja,
+  cuando quiere comprar o pagar, cuando la IA no sabe o tras *N* respuestas
+  seguidas. *Que responda la IA* la reanuda.
+- **Etiquetas**: «etiqueta: cuándo ponerla», una por línea; disparan las
+  automatizaciones de *se le pone una etiqueta*.
+- **Uso**: se cuenta por empresa y mes (respuestas, sugerencias, resúmenes,
+  pruebas) con tope `IA_TOPE_MES`.
+
+Las llamadas usan `claude-opus-5-5` con esfuerzo bajo, salida JSON y caché
+del texto fijo de cada empresa, y piden el respaldo automático de Anthropic
+(*server-side fallback*): si el filtro de seguridad del modelo rechaza un
+mensaje, la API lo reintenta con el modelo de respaldo. Si aun así no
+responde, la conversación pasa al equipo.
+
+Para probar sin clave y sin enviar nada afuera: `IA_SIMULADA=1` (no
+funciona en producción) con un canal de tipo *Prueba*; la configuración
+`ia-simulada` de `.claude/launch.json` arranca así.
 
 ## Agenda y captura
 

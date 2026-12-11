@@ -72,6 +72,8 @@ model Empresa {
   pagos            Pago[]
   intentosPago     IntentoPago[]
   proveedoresPago  ProveedorPago[]
+  asistenteIA      AsistenteIA?
+  usoIA            UsoIA[]
 }
 
 /// Persona que inicia sesion. Es global: una misma persona puede pertenecer a
@@ -440,6 +442,13 @@ model Conversacion {
   cerrada          Boolean   @default(false)
   creadoEn         DateTime  @default(now())
 
+  /// La IA deja de responder sola: alguien del equipo tomó la conversación o la IA la pasó.
+  iaPausada    Boolean @default(false)
+  /// Por qué se pausó ("Pidió hablar con una persona"...).
+  iaMotivo     String?
+  /// Respuestas automáticas seguidas desde que la tomó la IA (tope en AsistenteIA).
+  iaRespuestas Int     @default(0)
+
   mensajes Mensaje[]
 
   @@unique([canalId, direccion])
@@ -467,6 +476,8 @@ model Mensaje {
 
   autorId String?
   autor   Membresia? @relation(fields: [autorId], references: [id], onDelete: SetNull)
+  /// Lo escribió y mandó el asistente de IA.
+  porIA   Boolean    @default(false)
 
   creadoEn DateTime @default(now())
 
@@ -1113,4 +1124,46 @@ model ProveedorPago {
   actualizadoEn DateTime @updatedAt
 
   @@unique([empresaId, tipo])
+}
+
+/// El asistente de IA de la empresa en las conversaciones (src/ia/reglas.ts).
+model AsistenteIA {
+  id        String  @id @default(cuid())
+  empresaId String  @unique
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  activo Boolean @default(false)
+  /// SUGERIR: propone respuestas al equipo. AUTOMATICO: además responde solo.
+  modo   String  @default("SUGERIR")
+  /// Nombre con que se presenta.
+  nombre String  @default("Asistente")
+  /// Canales donde responde solo; vacío = todos.
+  canales String[]
+
+  /// Lo que sabe del negocio: horarios, precios, preguntas frecuentes...
+  conocimiento  String @default("")
+  /// Tono y reglas propias de la empresa.
+  instrucciones String @default("")
+  /// [{ etiqueta, cuando }]: etiquetas que puede poner al contacto.
+  etiquetas     Json   @default("[]")
+  /// Respuestas automáticas seguidas por conversación antes de pasarla a una persona.
+  maxRespuestas Int    @default(6)
+
+  actualizadoEn DateTime @updatedAt
+}
+
+/// Uso de la IA por empresa y mes, para el tope del plan y la pantalla de uso.
+model UsoIA {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  /// aaaa-mm
+  mes       String
+  /// RESPUESTA | SUGERENCIA | RESUMEN | PRUEBA
+  tipo      String
+  llamadas  Int     @default(0)
+  entrada   Int     @default(0)
+  salida    Int     @default(0)
+
+  @@unique([empresaId, mes, tipo])
 }

@@ -34,7 +34,7 @@ function nombreCompleto(c: { nombres: string; apellidos: string }) {
 }
 
 /** Solo las conversaciones de contactos que el rol alcanza a ver. */
-async function filtroContacto(ctx: Contexto, tx: Tx) {
+export async function filtroContacto(ctx: Contexto, tx: Tx) {
   return { contacto: await filtroResponsable(ctx, tx) };
 }
 
@@ -50,6 +50,8 @@ export interface FilaConversacion {
   cerrada: boolean;
   vistaPrevia: string;
   saliente: boolean;
+  /** El último mensaje lo escribió el asistente de IA. */
+  porIA?: boolean;
 }
 
 export async function listarConversaciones(ctx: Contexto, filtro: Filtro): Promise<FilaConversacion[]> {
@@ -67,7 +69,7 @@ export async function listarConversaciones(ctx: Contexto, filtro: Filtro): Promi
         cerrada: true,
         contacto: { select: { nombres: true, apellidos: true } },
         canal: { select: { nombre: true, tipo: true } },
-        mensajes: { select: { cuerpo: true, sentido: true }, orderBy: { creadoEn: 'desc' }, take: 1 },
+        mensajes: { select: { cuerpo: true, sentido: true, porIA: true }, orderBy: { creadoEn: 'desc' }, take: 1 },
       },
       orderBy: { ultimoMensajeEn: 'desc' },
       take: 100,
@@ -82,6 +84,7 @@ export async function listarConversaciones(ctx: Contexto, filtro: Filtro): Promi
       cerrada: f.cerrada,
       vistaPrevia: (f.mensajes[0]?.cuerpo ?? '').slice(0, 120),
       saliente: f.mensajes[0]?.sentido === 'SALIENTE',
+      porIA: !!f.mensajes[0]?.porIA,
     }));
   });
 }
@@ -100,6 +103,7 @@ export interface VistaMensaje {
   estado: string;
   error: string | null;
   autor: string | null;
+  porIA: boolean;
   creadoEn: Date;
 }
 
@@ -107,6 +111,7 @@ export interface VistaConversacion {
   id: string;
   contacto: { id: string; nombre: string };
   canal: { nombre: string; tipo: TipoCanal; activo: boolean };
+  canalId: string;
   direccion: string;
   cerrada: boolean;
   noLeida: boolean;
@@ -114,6 +119,8 @@ export interface VistaConversacion {
   ventana: { abierta: boolean; minutos: number } | null;
   asuntoSugerido: string | null;
   mensajes: VistaMensaje[];
+  /** Estado del asistente de IA en esta conversación. */
+  ia: { pausada: boolean; motivo: string | null; respuestas: number };
 }
 
 /** Marca leída una conversación que la persona tiene abierta. Devuelve si cambió algo. */
@@ -138,6 +145,10 @@ export async function cargarConversacion(ctx: Contexto, id: string): Promise<Vis
         cerrada: true,
         noLeida: true,
         ultimoEntranteEn: true,
+        canalId: true,
+        iaPausada: true,
+        iaMotivo: true,
+        iaRespuestas: true,
         contacto: { select: { id: true, nombres: true, apellidos: true } },
         canal: { select: { nombre: true, tipo: true, activo: true } },
       },
@@ -154,6 +165,7 @@ export async function cargarConversacion(ctx: Contexto, id: string): Promise<Vis
         estado: true,
         error: true,
         creadoEn: true,
+        porIA: true,
         autor: { select: { usuario: { select: { nombre: true } } } },
       },
       orderBy: { creadoEn: 'desc' },
@@ -166,7 +178,8 @@ export async function cargarConversacion(ctx: Contexto, id: string): Promise<Vis
       cuerpo: m.cuerpo,
       estado: m.estado,
       error: m.error,
-      autor: m.autor?.usuario.nombre ?? null,
+      autor: m.autor?.usuario.nombre ?? (m.porIA ? 'Asistente de IA' : null),
+      porIA: m.porIA,
       creadoEn: m.creadoEn,
     }));
     const tipo = tipoDe(c.canal.tipo);
@@ -176,6 +189,7 @@ export async function cargarConversacion(ctx: Contexto, id: string): Promise<Vis
       id: c.id,
       contacto: { id: c.contacto.id, nombre: nombreCompleto(c.contacto) },
       canal: { nombre: c.canal.nombre, tipo, activo: c.canal.activo },
+      canalId: c.canalId,
       direccion: c.direccion,
       cerrada: c.cerrada,
       noLeida: c.noLeida,
@@ -185,6 +199,7 @@ export async function cargarConversacion(ctx: Contexto, id: string): Promise<Vis
           : null,
       asuntoSugerido: tipo === 'CORREO' ? (ultimoAsunto ? responderA(ultimoAsunto) : null) : null,
       mensajes,
+      ia: { pausada: c.iaPausada, motivo: c.iaMotivo, respuestas: c.iaRespuestas },
     };
   });
 }
@@ -280,7 +295,17 @@ export async function enviarEnConversacion(ctx: Contexto, id: string, datos: For
       },
       select: { id: true },
     });
-    await tx.conversacion.update({ where: { id }, data: { ultimoMensajeEn: new Date(), cerrada: false, noLeida: false } });
+    // Si el asistente de IA responde solo, una persona del equipo que escribe toma la conversación.
+    const ia = await tx.asistenteIA.findFirst({ where: { activo: true, modo: 'AUTOMATICO' }, select: { id: true } });
+    await tx.conversacion.update({
+      where: { id },
+      data: {
+        ultimoMensajeEn: new Date(),
+        cerrada: false,
+        noLeida: false,
+        ...(ia ? { iaPausada: true, iaMotivo: `La tomó ${ctx.nombre}`, iaRespuestas: 0 } : {}),
+      },
+    });
     return {
       mensajeId: m.id,
       tipo,
@@ -571,6 +596,7 @@ export async function buscarContacto(tx: Tx, de: string): Promise<string | null>
  */
 export async function recibirMensaje(empresaId: string, canalId: string, e: Entrante, intento = 0): Promise<void> {
   let eventos: Evento[];
+  let conversacionId: string | null = null;
   try {
     eventos = await comoEmpresa(empresaId, async (tx): Promise<Evento[]> => {
       const canal = await tx.canal.findUnique({
@@ -638,6 +664,7 @@ export async function recibirMensaje(empresaId: string, canalId: string, e: Entr
         },
       });
       await anotarRespuestaACampana(tx, empresaId, tipoDe(canal.tipo), conv.id, conv.contactoId, e.texto, e.fecha);
+      conversacionId = conv.id;
       salen.push({ tipo: 'MENSAJE_RECIBIDO', contactoId: conv.contactoId, canalId, texto: e.texto, primero });
       return salen;
     });
@@ -651,6 +678,62 @@ export async function recibirMensaje(empresaId: string, canalId: string, e: Entr
   }
   // Ya guardado: ahora pueden correr las automatizaciones.
   await emitir(empresaId, eventos);
+  // Y el asistente de IA, si responde solo (espera unos segundos por si el cliente sigue escribiendo).
+  if (conversacionId) {
+    const id: string = conversacionId;
+    void import('./ia.ts').then((m) => m.programarRespuestaIA(empresaId, id)).catch((err) => console.error('[ia]', err));
+  }
+}
+
+/**
+ * Respuesta que escribe el asistente de IA en una conversación. Sigue la
+ * conversación (mismo canal y dirección); nunca usa plantillas de WhatsApp.
+ */
+export async function responderPorIA(
+  empresaId: string,
+  conversacionId: string,
+  cuerpo: string,
+): Promise<{ ok: true; mensajeId: string } | { ok: false; error: string }> {
+  const previo = await comoEmpresa(empresaId, async (tx) => {
+    const c = await tx.conversacion.findUnique({
+      where: { id: conversacionId },
+      select: {
+        direccion: true,
+        ultimoEntranteEn: true,
+        canal: { select: { tipo: true, identificador: true, credenciales: true, activo: true } },
+        empresa: { select: { nombre: true } },
+        mensajes: { where: { asunto: { not: null } }, select: { asunto: true, idExterno: true, sentido: true }, orderBy: { creadoEn: 'desc' }, take: 1 },
+      },
+    });
+    if (!c || !c.canal.activo) return { error: 'El canal no está activo.' };
+    const tipo = tipoDe(c.canal.tipo);
+    if (tipo === 'WHATSAPP' && !ventanaAbierta(c.ultimoEntranteEn, new Date())) return { error: 'Fuera de la ventana de 24 h de WhatsApp.' };
+    const ultimo = c.mensajes[0];
+    const asunto = tipo === 'CORREO' ? (ultimo?.asunto ? responderA(ultimo.asunto) : `Mensaje de ${c.empresa.nombre}`) : null;
+    const m = await tx.mensaje.create({
+      data: { empresaId, conversacionId, sentido: 'SALIENTE', asunto, cuerpo, estado: 'PENDIENTE', porIA: true },
+      select: { id: true },
+    });
+    await tx.conversacion.update({ where: { id: conversacionId }, data: { ultimoMensajeEn: new Date(), cerrada: false } });
+    return {
+      mensajeId: m.id,
+      tipo,
+      canal: c.canal,
+      para: c.direccion,
+      asunto,
+      enRespuestaA: ultimo?.sentido === 'ENTRANTE' ? ultimo.idExterno : null,
+      nombreRemitente: c.empresa.nombre,
+    };
+  });
+  if ('error' in previo) return { ok: false, error: previo.error ?? 'No se pudo enviar.' };
+  const r = await entregar({ ...previo, cuerpo, usarPlantilla: false, plantilla: '', idioma: 'es' });
+  await comoEmpresa(empresaId, (tx) =>
+    tx.mensaje.update({
+      where: { id: previo.mensajeId },
+      data: r.error ? { estado: 'FALLIDO', error: r.error } : { estado: 'ENVIADO', idExterno: r.idExterno },
+    }),
+  );
+  return r.error ? { ok: false, error: r.error } : { ok: true, mensajeId: previo.mensajeId };
 }
 
 const ORDEN_ESTADO: Record<string, number> = { PENDIENTE: 0, ENVIADO: 1, ENTREGADO: 2, LEIDO: 3, FALLIDO: 4 };

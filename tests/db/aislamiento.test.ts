@@ -228,6 +228,30 @@ test('cotizaciones, cobros, pagos y formas de pago tampoco cruzan de empresa', a
   });
 });
 
+test('el asistente de IA y su uso no cruzan de empresa', async () => {
+  const deB = await comoEmpresa(B.empresaId, async (tx) => {
+    const asistente = await tx.asistenteIA.upsert({
+      where: { empresaId: B.empresaId },
+      create: { empresaId: B.empresaId, conocimiento: 'precios secretos de B' },
+      update: {},
+    });
+    const uso = await tx.usoIA.create({ data: { empresaId: B.empresaId, mes: `t-${sufijo}`.slice(0, 20), tipo: 'PRUEBA', llamadas: 1 } });
+    return { asistente: asistente.id, uso: uso.id };
+  });
+  const vistos = await conEmpresa(A, async (tx) => [
+    await tx.asistenteIA.count({ where: { id: deB.asistente } }),
+    await tx.usoIA.count({ where: { id: deB.uso } }),
+  ]);
+  assert.deepEqual(vistos, [0, 0]);
+  const cambiados = await conEmpresa(A, (tx) => tx.asistenteIA.updateMany({ where: { id: deB.asistente }, data: { activo: true } }));
+  assert.equal(cambiados.count, 0);
+  await assert.rejects(conEmpresa(A, (tx) => tx.usoIA.create({ data: { empresaId: B.empresaId, mes: 'x', tipo: 'PRUEBA' } })));
+  await comoEmpresa(B.empresaId, async (tx) => {
+    await tx.asistenteIA.delete({ where: { id: deB.asistente } });
+    await tx.usoIA.delete({ where: { id: deB.uso } });
+  });
+});
+
 test('calendarios, citas, formularios, respuestas y páginas tampoco cruzan de empresa', async () => {
   const slug = `captura-${sufijo}`;
   const deB = await comoEmpresa(B.empresaId, async (tx) => {

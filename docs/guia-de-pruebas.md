@@ -147,6 +147,21 @@ Estas direcciones son públicas: ábrelas en una ventana de incógnito.
 | 9c.8 | Con una clave `sk_test_` de tu cuenta de Stripe: paga un cobro con la tarjeta 4242 4242 4242 4242 | Vuelve al enlace con *Recibimos tu pago* y el cobro queda pagado |
 | 9c.9 | Reportes | Aparece *Cobrado* con lo pagado en el periodo |
 
+## 9d. Asistente de IA
+
+Necesita `ANTHROPIC_API_KEY` en el servidor (o `IA_SIMULADA=1` en desarrollo) y un plan con automatizaciones.
+
+| # | Haz esto | Debería pasar |
+|---|---|---|
+| 9d.1 | Configuración → IA → escribe horarios y precios en *Lo que sabe*, la etiqueta `interesado: pregunta precios` y prueba «¿cuánto cuesta?» | Responde con lo escrito y dice *Pondría: interesado* |
+| 9d.2 | Prueba «¿tienen financiamiento?» sin haberlo escrito | No inventa: dice que lo confirma con el equipo y *Pasaría la conversación al equipo* |
+| 9d.3 | Enciéndela en *Solo sugiere*; en una conversación cuyo último mensaje es del cliente toca *Sugerir respuesta con IA* | La caja se llena; no se envía nada hasta que tocas Enviar |
+| 9d.4 | Cámbiala a *Responde sola*; con un canal de prueba simula «hola, ¿precio?» | A los segundos aparece la respuesta marcada *Asistente de IA* y el contacto tiene la etiqueta |
+| 9d.5 | Simula «quiero hablar con una persona» | Responde que alguien escribirá, la barra dice *IA en pausa* y corre la automatización *La IA pasa una conversación a una persona* |
+| 9d.6 | Escribe tú en otra conversación donde responde la IA | Queda *IA en pausa: La tomó …*; ya no responde sola |
+| 9d.7 | *Resumir en la ficha* | En la ficha del contacto aparece la nota *Resumen de la conversación (IA)* |
+| 9d.8 | Configuración → IA | *Uso de este mes* cuenta lo anterior |
+
 ## 10. Productos, pólizas y comisiones (Financial Freedom)
 
 | # | Haz esto | Debería pasar |
@@ -212,4 +227,4 @@ consola de plataforma y cobro por suscripción. Falta:
 - Membresías y cursos.
 - Marca blanca para agencias (dominio y logo propios por cliente) y "snapshots" para copiar una cuenta completa.
 - App móvil.
-- IA: respuestas automáticas en las conversaciones y bots de calificación.
+- IA: generar contenido (correos, publicaciones), agentes de voz y asistentes por empresa con documentos subidos (hoy el conocimiento es texto escrito).

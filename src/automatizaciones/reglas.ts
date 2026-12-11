@@ -19,6 +19,7 @@ export const DISPARADORES = {
   WEBHOOK_RECIBIDO: 'Llega un aviso de otra app (webhook)',
   PAGO_RECIBIDO: 'Un cliente paga un cobro',
   COTIZACION_ACEPTADA: 'Un cliente acepta una cotización',
+  IA_PASA_A_PERSONA: 'La IA pasa una conversación a una persona',
 } as const;
 export type Disparador = keyof typeof DISPARADORES;
 
@@ -63,6 +64,7 @@ export const FILTROS = {
   /** soloCompleto: solo cuando el cobro queda pagado del todo (no con abonos). */
   PAGO_RECIBIDO: z.object({ soloCompleto: z.boolean().optional().default(true) }),
   COTIZACION_ACEPTADA: z.object({}),
+  IA_PASA_A_PERSONA: z.object({}),
   FECHA_CONTACTO: z.object({
     /** Clave de un campo personalizado de tipo fecha. */
     campo: id,
@@ -450,6 +452,7 @@ export type Evento =
   | { tipo: 'WEBHOOK_RECIBIDO'; contactoId: string; token: string }
   | { tipo: 'PAGO_RECIBIDO'; contactoId: string; documentoId: string; completo: boolean; oportunidadId?: string }
   | { tipo: 'COTIZACION_ACEPTADA'; contactoId: string; documentoId: string; oportunidadId?: string }
+  | { tipo: 'IA_PASA_A_PERSONA'; contactoId: string; conversacionId: string; motivo: string }
   /** Por tiempo: ya vienen calculados para una automatización y una ocurrencia (clave). */
   | { tipo: DisparadorDeTiempo; contactoId: string; automatizacionId: string; clave: string; oportunidadId?: string };
 
@@ -503,6 +506,7 @@ export function coincide(disparador: string, filtroGuardado: unknown, e: Evento,
       return f.success && (!f.data.soloCompleto || e.completo);
     }
     case 'COTIZACION_ACEPTADA':
+    case 'IA_PASA_A_PERSONA':
       return true;
     case 'FECHA_CONTACTO':
     case 'SIN_ACTIVIDAD':

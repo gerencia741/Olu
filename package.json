@@ -19,6 +19,7 @@
     "produccion": "prisma migrate deploy && next start"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@prisma/client": "^6.7.0",
     "bcryptjs": "^3.0.2",
     "imapflow": "^2.12.2",

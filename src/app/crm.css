@@ -576,3 +576,16 @@ iframe.vista-correo.celular { width: 380px; max-width: 100%; }
   .publico-doc { padding: 0; }
   .hoja-doc { border: none; padding: 0; }
 }
+
+/* Asistente de IA */
+.barra-ia { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px; font-size: 13px; background: var(--fondo); border-bottom: 1px solid var(--borde); color: var(--texto-suave); }
+.barra-ia.activa { background: var(--primario-suave); color: var(--primario); }
+.barra-ia > span { flex: 1; min-width: 200px; }
+.barra-ia button { padding: 4px 12px; font-size: 13px; }
+.barra-ia form.en-linea { display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; margin: 0; }
+.barra-ia form.en-linea .aviso, .barra-ia form.en-linea .error { margin: 0; padding: 2px 8px; font-size: 12px; }
+.barra-ia form.en-linea .fila-acciones { margin: 0; }
+.mensaje.por-ia { border-style: dashed; }
+.sugerir-ia { margin: 0 0 6px; align-items: center; }
+.sugerir-ia button { padding: 4px 12px; font-size: 13px; }
+.respuesta-ia { white-space: pre-wrap; background: var(--fondo); border-radius: 8px; padding: 12px 14px; margin: 8px 0 0; }

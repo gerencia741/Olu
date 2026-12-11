@@ -1,4 +1,5 @@
 'use client';
+import { useRef, useState, useTransition } from 'react';
 import { Formulario, type Estado } from '@/componentes/Formulario.tsx';
 import type { TipoCanal } from '@/canales/comun.ts';
 
@@ -12,15 +13,40 @@ export function Redactar({
   soloPlantilla,
   asuntoSugerido,
   boton = 'Enviar',
+  sugerir,
 }: {
   accion: (previo: Estado, datos: FormData) => Promise<Estado>;
   tipo: TipoCanal;
   soloPlantilla: boolean;
   asuntoSugerido?: string | null;
   boton?: string;
+  /** Si la empresa tiene asistente de IA: pide una respuesta propuesta. */
+  sugerir?: () => Promise<Estado & { texto?: string; aviso?: string }>;
 }) {
+  const caja = useRef<HTMLTextAreaElement>(null);
+  const [pensando, empezar] = useTransition();
+  const [nota, setNota] = useState<{ error?: string; texto?: string } | null>(null);
+  const pedirSugerencia = () =>
+    empezar(async () => {
+      setNota(null);
+      const r = await sugerir!();
+      if (r.texto && caja.current) {
+        caja.current.value = r.texto;
+        caja.current.focus();
+      }
+      setNota(r.error ? { error: r.error } : { texto: [r.ok, r.aviso].filter(Boolean).join(' ') });
+    });
   return (
     <Formulario accion={accion} boton={boton} className="formulario redactar" limpiarAlGuardar>
+      {sugerir && !soloPlantilla && (
+        <div className="fila-acciones sugerir-ia">
+          <button type="button" className="secundario" onClick={pedirSugerencia} disabled={pensando}>
+            {pensando ? 'Pensando…' : 'Sugerir respuesta con IA'}
+          </button>
+          {nota?.error && <span className="error">{nota.error}</span>}
+          {nota?.texto && <span className="tenue">{nota.texto}</span>}
+        </div>
+      )}
       {tipo === 'CORREO' && (
         <div className="campo">
           <label htmlFor="asunto">Asunto</label>
@@ -50,6 +76,7 @@ export function Redactar({
             Mensaje
           </label>
           <textarea
+            ref={caja}
             id="mensaje"
             name="mensaje"
             rows={tipo === 'CORREO' ? 6 : 3}

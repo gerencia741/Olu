@@ -4,8 +4,24 @@
     {
       "name": "sistema-ff",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 3000
+    },
+    {
+      "name": "ia-simulada",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 3000,
+      "env": {
+        "IA_SIMULADA": "1",
+        "IA_ESPERA_MS": "1500"
+      }
     }
   ]
 }

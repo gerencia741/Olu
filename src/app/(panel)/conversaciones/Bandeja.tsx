@@ -55,7 +55,7 @@ export function Bandeja({
                     <time>{haceCuanto(f.ultimoMensajeEn, ahora, zona)}</time>
                   </span>
                   <span className="vista-previa">
-                    {f.saliente && 'Tú: '}
+                    {f.saliente && (f.porIA ? 'IA: ' : 'Tú: ')}
                     {f.vistaPrevia || 'Sin mensajes'}
                   </span>
                 </span>

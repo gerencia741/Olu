@@ -8,7 +8,9 @@ import { Encabezado, filtroDe } from '../Encabezado.tsx';
 import { Refresco } from '../Refresco.tsx';
 import { Redactar } from '../Redactar.tsx';
 import { IconoCanal } from '../IconoCanal.tsx';
-import { cerrar, responder } from '../acciones.ts';
+import { cerrar, iaEnConversacion, responder, resumir, sugerir } from '../acciones.ts';
+import { asistenteDeEmpresa } from '@/lib/datos/ia.ts';
+import { Formulario } from '@/componentes/Formulario.tsx';
 import { AlVer } from '../AlVer.tsx';
 
 export const dynamic = 'force-dynamic';
@@ -36,6 +38,8 @@ export default async function PaginaConversacion({
   const filas = await listarConversaciones(ctx, filtro);
   const zona = ctx.empresa.zonaHoraria;
   const soloPlantilla = c.ventana !== null && !c.ventana.abierta;
+  const ia = await asistenteDeEmpresa(ctx);
+  const iaResponde = ia?.modo === 'AUTOMATICO' && (!ia.canales.length || ia.canales.includes(c.canalId));
 
   return (
     <>
@@ -62,11 +66,30 @@ export default async function PaginaConversacion({
             </form>
           </header>
 
+          {ia && (
+            <div className={`barra-ia${iaResponde && !c.ia.pausada ? ' activa' : ''}`}>
+              <span>
+                {!iaResponde
+                  ? 'Asistente de IA: sugiere respuestas.'
+                  : c.ia.pausada
+                    ? `IA en pausa${c.ia.motivo ? `: ${c.ia.motivo.replace(/[.s]+$/, '')}` : ''}.`
+                    : `La IA responde sola en esta conversación${c.ia.respuestas ? ` (${c.ia.respuestas} ${c.ia.respuestas === 1 ? 'respuesta seguida' : 'respuestas seguidas'})` : ''}. Si escribes tú, se pausa.`}
+              </span>
+              {iaResponde && (
+                <form action={iaEnConversacion.bind(null, c.id, c.ia.pausada)}>
+                  <button type="submit" className="secundario">
+                    {c.ia.pausada ? 'Que responda la IA' : 'Pausar IA'}
+                  </button>
+                </form>
+              )}
+              <Formulario accion={resumir.bind(null, c.id)} boton="Resumir en la ficha" className="en-linea" />
+            </div>
+          )}
           <AlVer id={c.id} noLeida={c.noLeida} cuantos={c.mensajes.length} />
           <ol className="mensajes" id="mensajes">
             {c.mensajes.length === 0 && <li className="vacio">Todavía no hay mensajes.</li>}
             {c.mensajes.map((m) => (
-              <li key={m.id} className={`mensaje ${m.saliente ? 'saliente' : 'entrante'}${m.estado === 'FALLIDO' ? ' fallido' : ''}`}>
+              <li key={m.id} className={`mensaje ${m.saliente ? 'saliente' : 'entrante'}${m.porIA ? ' por-ia' : ''}${m.estado === 'FALLIDO' ? ' fallido' : ''}`}>
                 {m.asunto && <div className="asunto">{m.asunto}</div>}
                 <div className="texto">{m.cuerpo}</div>
                 <div className="pie-mensaje">
@@ -85,6 +108,7 @@ export default async function PaginaConversacion({
               tipo={c.canal.tipo}
               soloPlantilla={soloPlantilla}
               asuntoSugerido={c.asuntoSugerido}
+              sugerir={ia ? sugerir.bind(null, c.id) : undefined}
             />
           ) : (
             <p className="vacio">El canal {c.canal.nombre} está desactivado: no se puede responder por aquí.</p>

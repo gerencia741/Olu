@@ -34,6 +34,9 @@ export function revisarEntorno(env: Entorno, produccion: boolean): RevisionEntor
     avisos.push('Stripe está en modo de prueba (sk_test_): no se cobra de verdad.');
   }
 
+  if (!hay('ANTHROPIC_API_KEY')) avisos.push('Sin ANTHROPIC_API_KEY: el asistente de IA de las conversaciones no aparece.');
+  if (produccion && env.IA_SIMULADA === '1') avisos.push('IA_SIMULADA no hace nada en producción.');
+
   if (!hay('CORREO_SMTP_HOST') || !hay('CORREO_REMITENTE')) {
     (produccion ? errores : avisos).push(
       'Sin correo del sistema (CORREO_SMTP_HOST y CORREO_REMITENTE): no salen los enlaces de recuperar contraseña ni de confirmar correo.',
