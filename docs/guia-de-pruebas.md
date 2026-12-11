@@ -152,6 +152,19 @@ Estas direcciones son públicas: ábrelas en una ventana de incógnito.
 | 9c.8 | Con una clave `sk_test_` de tu cuenta de Stripe: paga un cobro con la tarjeta 4242 4242 4242 4242 | Vuelve al enlace con *Recibimos tu pago* y el cobro queda pagado |
 | 9c.9 | Reportes | Aparece *Cobrado* con lo pagado en el periodo |
 
+## 9c-bis. Cobros recurrentes
+
+| # | Haz esto | Debería pasar |
+|---|---|---|
+| 9cb.1 | Ficha de un contacto → *+ Cobro recurrente*; una línea de 40 con IVA 15 %, cada mes, primer cobro hoy, 12 cobros, canal de prueba | Guarda y muestra *Activo*, *el día N de cada mes*, *0 de 12 cobros* |
+| 9cb.2 | Espera un minuto (o *Emitir el próximo ahora*) | Aparece CB-… *(1 de 12)* en *Cobros emitidos*; la conversación de prueba tiene el mensaje con el enlace; el próximo es el mes siguiente |
+| 9cb.3 | Abre el enlace en incógnito | Dice *Cobro recurrente: el día N de cada mes* |
+| 9cb.4 | Crea la automatización *Un cobro vence sin pagarse* con una tarea; espera a que venza el cobro (o pon *Días para pagar* en 0) | Al terminar el día llega el recordatorio por el canal, se crea la tarea y en la ficha aparece *Venció sin pagarse* |
+| 9cb.5 | *Pausar* y luego *Reanudar* | En pausa no hay próximo; al reanudar salta los periodos que pasaron (no los cobra de golpe) |
+| 9cb.6 | Con Stripe `sk_test_` y *Cobrar solo a la tarjeta*: paga el primero con 4242 4242 4242 4242 | El enlace avisa que la tarjeta queda guardada; el recurrente muestra *Visa •••• 4242*; el siguiente sale ya pagado |
+| 9cb.7 | En el enlace del cliente, *Quitar mi tarjeta* | Desaparece la tarjeta; los próximos se mandan con enlace |
+| 9cb.8 | *Cancelar el cobro recurrente* | Pide confirmación; no sale ninguno más |
+
 ## 9d. Asistente de IA
 
 Necesita `ANTHROPIC_API_KEY` en el servidor (o `IA_SIMULADA=1` en desarrollo) y un plan con automatizaciones.

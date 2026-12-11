@@ -591,3 +591,13 @@ iframe.vista-correo.celular { width: 380px; max-width: 100%; }
 .sugerir-ia { margin: 0 0 6px; align-items: center; }
 .sugerir-ia button { padding: 4px 12px; font-size: 13px; }
 .respuesta-ia { white-space: pre-wrap; background: var(--fondo); border-radius: 8px; padding: 12px 14px; margin: 8px 0 0; }
+
+/* Cobros recurrentes */
+.estado-doc.ACTIVO { background: #e3f5ea; color: #1d7a45; }
+.estado-doc.PAUSADO { background: #fdf0d8; color: #8a5a00; }
+.estado-doc.CANCELADO { background: #fdecec; color: #b42318; }
+.error-texto { color: #b42318; font-size: 12px; }
+form.en-linea { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+form.en-linea .fila-acciones { margin: 0; }
+form.en-linea.peligro button { background: #fff; color: #b42318; border-color: #f1c4c0; }
+.recurrente-publico p { margin: 0 0 6px; }

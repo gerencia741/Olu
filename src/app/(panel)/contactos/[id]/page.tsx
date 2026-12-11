@@ -17,6 +17,7 @@ import { ESTADOS_POLIZA } from '@/modulos/seguros/reglas.ts';
 import { dineroExacto } from '@/lib/formato.ts';
 import { volverARecibir } from '../../campanas/acciones.ts';
 import { documentosDeContacto } from '@/lib/datos/cobros.ts';
+import { recurrentesDeContacto } from '@/lib/datos/cobros-recurrentes.ts';
 import { nombreEstado } from '@/cobros/reglas.ts';
 
 export const dynamic = 'force-dynamic';
@@ -24,7 +25,7 @@ export const dynamic = 'force-dynamic';
 export default async function FichaContacto({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await exigirContexto();
-  const [datos, documentos] = await Promise.all([cargarContacto(ctx, id), documentosDeContacto(ctx, id)]);
+  const [datos, documentos, recurrentes] = await Promise.all([cargarContacto(ctx, id), documentosDeContacto(ctx, id), recurrentesDeContacto(ctx, id)]);
   if (!datos) notFound();
   const { contacto: c, oportunidades, defs, responsables, actividades, conversaciones, canales, citas, polizas } = datos;
   const ahora = new Date();
@@ -135,7 +136,22 @@ export default async function FichaContacto({ params }: { params: Promise<{ id: 
               <p className="fila-acciones">
                 <Link href={`/cobros/nuevo?tipo=COTIZACION&contacto=${c.id}`}>+ Cotización</Link>
                 <Link href={`/cobros/nuevo?tipo=COBRO&contacto=${c.id}`}>+ Cobro</Link>
+                <Link href={`/cobros/recurrentes/nuevo?contacto=${c.id}`}>+ Cobro recurrente</Link>
               </p>
+              {recurrentes.length > 0 && (
+                <ul className="lista-simple">
+                  {recurrentes.map((r) => (
+                    <li key={r.id}>
+                      <Link href={`/cobros/recurrentes/${r.id}`}>{r.titulo}</Link> · {dineroExacto(r.total, r.moneda)}{' '}
+                      <span className="tenue">
+                        {r.cuando.toLowerCase()}
+                        {r.estado === 'PAUSADO' ? ' · en pausa' : ''}
+                        {r.tarjeta ? ` · ${r.tarjeta}` : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </>
           )}
 

@@ -561,7 +561,8 @@ cuenta de la empresa; olú no lo toca. Las claves se guardan cifradas.
   probar). El cliente paga en Stripe Checkout y al volver olú lee la sesión
   con esa clave. Si cierra la pestaña antes, el servidor revisa los pagos
   abiertos cada 2 minutos (o el cron de `/api/automatizaciones`). Opcional:
-  webhook `/api/cobros/stripe/<empresa>` con `checkout.session.completed`;
+  webhook `/api/cobros/stripe/<empresa>` con `checkout.session.completed` (y
+  `payment_intent.succeeded` si usas cobros recurrentes con tarjeta);
   olú no confía en el cuerpo, vuelve a leer el evento en Stripe.
 - **PayPhone** (solo en dólares): token y Store ID de una aplicación WEB de
   PayPhone Developers, con la URL de respuesta `<URL_PUBLICA>/pago/payphone`.
@@ -572,6 +573,32 @@ cuenta de la empresa; olú no lo toca. Las claves se guardan cifradas.
 
 En producción `URL_PUBLICA` debe ser la dirección real: con ella se arman los
 enlaces y las URL de vuelta.
+
+### Cobros recurrentes
+
+Para mensualidades, planes o cuotas (`/cobros/recurrentes`): se arma el cobro
+una vez (líneas, cada cuánto, primer día, cuántos cobros, días para pagar) y
+olú emite uno nuevo cada periodo a las 8:00 de la zona de la empresa. Los
+meses se anclan al día del primero (el 31 cae el 28/29/30 en los meses
+cortos). Un mismo periodo no se emite dos veces (único por recurrente y
+periodo, con la fila bloqueada). Al pausar y reanudar no se cobran los
+periodos que pasaron en pausa.
+
+- **Aviso**: si tiene canal (WhatsApp o correo), manda el enlace con el
+  mensaje del recurrente; en WhatsApp, pasada la ventana de 24 h, usa la
+  plantilla (`{{1}}` nombre, `{{2}}` monto, `{{3}}` enlace).
+- **Tarjeta guardada** (opcional, Stripe): al pagar el primero con tarjeta,
+  Checkout guarda la tarjeta (`setup_future_usage: off_session`) con el texto
+  de autorización. Los siguientes se cobran solos en la cuenta Stripe de la
+  empresa; si la tarjeta falla, se manda el enlace y queda anotado el error.
+  El cliente puede quitar la tarjeta desde su enlace. Para los pagos que
+  quedan «procesando», agrega `payment_intent.succeeded` al webhook.
+- **Vencidos**: al pasar la fecha de vencimiento de cualquier cobro sin pagar,
+  se anota en la ficha, corre el disparador *Un cobro vence sin pagarse* y,
+  si es recurrente con canal, se manda un recordatorio (una vez por cobro).
+
+El motor corre cada minuto dentro del servidor y también con el cron de
+`/api/automatizaciones`.
 
 ## Asistente de IA
 

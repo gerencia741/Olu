@@ -7,6 +7,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { procesarPendientes, revisarDisparadoresDeTiempo } from '@/lib/datos/automatizaciones.ts';
 import { procesarCampanas } from '@/lib/datos/campanas.ts';
 import { revisarIntentosPago } from '@/lib/datos/cobros-publico.ts';
+import { procesarCobrosRecurrentes } from '@/lib/datos/cobros-recurrentes.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +24,7 @@ export async function POST(pedido: Request) {
   const porTiempo = await revisarDisparadoresDeTiempo();
   const ejecutadas = await procesarPendientes();
   const enviadosCampanas = await procesarCampanas();
-  return Response.json({ ejecutadas, porTiempo, enviadosCampanas, pagosConfirmados: await revisarIntentosPago() });
+  return Response.json({ ejecutadas, porTiempo, enviadosCampanas, pagosConfirmados: await revisarIntentosPago(), cobrosRecurrentes: await procesarCobrosRecurrentes() });
 }
 
 export const GET = POST;

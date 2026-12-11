@@ -18,12 +18,15 @@ export function Formulario({
   boton = 'Guardar',
   className = 'formulario',
   limpiarAlGuardar = false,
+  confirmar,
 }: {
   accion: Accion;
   children?: React.ReactNode;
   boton?: string;
   className?: string;
   limpiarAlGuardar?: boolean;
+  /** Pregunta antes de enviar (para lo que no se puede deshacer). */
+  confirmar?: string;
 }) {
   const [estado, enviar, pendiente] = useActionState(async (previo: Estado, datos: FormData) => {
     const r = await accion(previo, datos);
@@ -38,6 +41,7 @@ export function Formulario({
       className={className}
       onSubmit={(e) => {
         e.preventDefault();
+        if (confirmar && !confirm(confirmar)) return;
         const datos = new FormData(e.currentTarget);
         startTransition(() => enviar(datos));
       }}

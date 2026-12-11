@@ -6,7 +6,10 @@ import { registrarEvento } from './actividades.ts';
 import { emitir } from './automatizaciones.ts';
 import { registrarPago, urlPublica } from './cobros.ts';
 import { proveedoresActivos } from './proveedores-pago.ts';
-import { confirmarPayphone, crearSesionStripe, leerSesionStripe, prepararPayphone } from '../pasarelas.ts';
+import { confirmarPayphone, crearSesionStripe, leerPagoStripe, leerSesionStripe, prepararPayphone } from '../pasarelas.ts';
+import { quitarTarjeta } from './cobros-recurrentes.ts';
+import { dineroExacto } from '../formato.ts';
+import { describir, esFrecuencia, FRECUENCIAS } from '@/cobros/recurrentes.ts';
 import {
   centavos,
   leerLineas,
@@ -39,6 +42,7 @@ export async function leerDocumentoPublico(token: string) {
         empresa: { select: { nombre: true, zonaHoraria: true } },
         contacto: { select: { nombres: true, apellidos: true } },
         pagos: { select: { monto: true, metodo: true, fecha: true }, orderBy: { fecha: 'asc' } },
+        recurrente: { select: { frecuencia: true, diaInicio: true, estado: true, cobroAutomatico: true, tarjeta: true, stripeMetodo: true } },
       },
     }),
   );
@@ -67,6 +71,16 @@ export async function leerDocumentoPublico(token: string) {
     falta,
     pagos: d.pagos.map((x) => ({ monto: aNumero(x.monto), metodo: x.metodo, fecha: x.fecha })),
     puedeResponder: sePuedeResponder(tipo, d.estado, d.venceEn, new Date()),
+    recurrente:
+      d.recurrente && esFrecuencia(d.recurrente.frecuencia)
+        ? {
+            cuando: describir(d.recurrente.frecuencia, d.recurrente.diaInicio),
+            activo: d.recurrente.estado === 'ACTIVO' || d.recurrente.estado === 'PAUSADO',
+            tarjeta: d.recurrente.stripeMetodo ? d.recurrente.tarjeta : null,
+            // Pagar con tarjeta deja la tarjeta guardada para los próximos.
+            guardaTarjeta: d.recurrente.cobroAutomatico && !d.recurrente.stripeMetodo && d.recurrente.estado === 'ACTIVO',
+          }
+        : null,
     formas: {
       stripe: !!p?.stripe,
       // PayPhone cobra solo en dólares.
@@ -114,7 +128,14 @@ async function paraPagar(token: string) {
   const ref = await buscar(token);
   if (!ref) return null;
   return comoEmpresa(ref.empresaId, async (tx) => {
-    const d = await tx.documentoCobro.findUnique({ where: { id: ref.id }, include: { contacto: { select: { email: true } }, empresa: { select: { nombre: true } } } });
+    const d = await tx.documentoCobro.findUnique({
+      where: { id: ref.id },
+      include: {
+        contacto: { select: { email: true } },
+        empresa: { select: { nombre: true } },
+        recurrente: { select: { cobroAutomatico: true, stripeMetodo: true, stripeCliente: true, estado: true, frecuencia: true, total: true, moneda: true } },
+      },
+    });
     if (!d || !sePuedePagar(d.tipo, d.estado)) return null;
     const falta = saldo(centavos(aNumero(d.total)), centavos(aNumero(d.pagado)));
     return falta > 0 ? { ...d, falta } : null;
@@ -127,8 +148,18 @@ export async function pagarConStripe(token: string): Promise<Inicio> {
   const { stripe } = await proveedoresActivos(d.empresaId);
   if (!stripe) return { error: 'El pago con tarjeta no está disponible.' };
   const base = urlPublica();
+  const r = d.recurrente;
+  const guardar = r && r.cobroAutomatico && !r.stripeMetodo && r.estado === 'ACTIVO' && esFrecuencia(r.frecuencia);
   try {
     const s = await crearSesionStripe(stripe.claveSecreta, {
+      ...(guardar
+        ? {
+            guardarTarjeta: {
+              clienteStripe: r.stripeCliente,
+              autorizacion: `Autorizo a ${d.empresa.nombre} a cobrar ${dineroExacto(aNumero(r.total), r.moneda)} a esta tarjeta ${FRECUENCIAS[r.frecuencia as keyof typeof FRECUENCIAS].toLowerCase()} hasta que lo cancele (puedo quitar la tarjeta desde el enlace del cobro).`,
+            },
+          }
+        : {}),
       monto: d.falta,
       moneda: d.moneda,
       concepto: `${d.empresa.nombre} · ${numeroVisible('COBRO', d.numero)}${d.titulo ? ` · ${d.titulo}` : ''}`,
@@ -180,7 +211,7 @@ async function intento(proveedor: 'STRIPE' | 'PAYPHONE', idExterno: string) {
   return comoSistema((tx) =>
     tx.intentoPago.findUnique({
       where: { proveedor_idExterno: { proveedor, idExterno } },
-      select: { id: true, empresaId: true, documentoId: true, estado: true, monto: true, documento: { select: { token: true, moneda: true } } },
+      select: { id: true, empresaId: true, documentoId: true, estado: true, monto: true, documento: { select: { token: true, moneda: true, recurrenteId: true } } },
     }),
   );
 }
@@ -204,6 +235,7 @@ export async function revisarSesionStripe(sesionId: string): Promise<{ token: st
   const s = await leerSesionStripe(stripe.claveSecreta, sesionId);
   if (s.referencia !== i.documentoId) return null;
   if (s.pagada) {
+    if (s.guardada && i.documento.recurrenteId) await guardarTarjeta(i.empresaId, i.documento.recurrenteId, s.guardada);
     const r = await registrarPago(i.empresaId, i.documentoId, { monto: s.monto, metodo: 'STRIPE', idExterno: s.pagoId ?? sesionId, referencia: s.pagoId });
     await marcarIntento(i.empresaId, i.id, r.ok ? 'PAGADO' : 'FALLIDO', r.ok ? null : r.error);
     return { token: i.documento.token, pagado: r.ok };
@@ -247,6 +279,15 @@ export async function avisoStripe(empresaId: string, eventoId: string): Promise<
   if (!stripe) return false;
   const { default: Stripe } = await import('stripe');
   const e = await new Stripe(stripe.claveSecreta).events.retrieve(eventoId);
+  if (e.type === 'payment_intent.succeeded') {
+    // Cobro a una tarjeta guardada que quedó «procesando» al emitirse.
+    const pi = e.data.object as { id: string; metadata?: Record<string, string> };
+    if (pi.metadata?.origen !== 'olu' || !pi.metadata.referencia) return true;
+    const p = await leerPagoStripe(stripe.claveSecreta, pi.id);
+    const doc = await comoEmpresa(empresaId, (tx) => tx.documentoCobro.findUnique({ where: { id: p.referencia ?? '' }, select: { id: true, recurrenteId: true } }));
+    if (p.pagado && doc?.recurrenteId) await registrarPago(empresaId, doc.id, { monto: p.monto / 100, metodo: 'STRIPE', idExterno: pi.id, referencia: 'Tarjeta guardada · cobro automático' });
+    return true;
+  }
   if (e.type !== 'checkout.session.completed' && e.type !== 'checkout.session.async_payment_succeeded') return true;
   const sesion = e.data.object as { id: string };
   const i = await intento('STRIPE', sesion.id);
@@ -289,4 +330,27 @@ export async function revisarIntentosPago(ahora = Date.now()): Promise<number> {
   // Los muy viejos se dan por vencidos.
   await comoSistema((tx) => tx.intentoPago.updateMany({ where: { estado: 'PENDIENTE', creadoEn: { lt: new Date(ahora - 2 * 86_400_000) } }, data: { estado: 'VENCIDO' } }));
   return pagados;
+}
+
+/** La tarjeta que el cliente aceptó guardar al pagar un cobro recurrente. */
+async function guardarTarjeta(empresaId: string, recurrenteId: string, g: { cliente: string; metodo: string; tarjeta: string }) {
+  await comoEmpresa(empresaId, async (tx) => {
+    const r = await tx.cobroRecurrente.findUnique({ where: { id: recurrenteId }, select: { cobroAutomatico: true, stripeMetodo: true, contactoId: true, titulo: true } });
+    if (!r?.cobroAutomatico || r.stripeMetodo === g.metodo) return;
+    await tx.cobroRecurrente.update({ where: { id: recurrenteId }, data: { stripeCliente: g.cliente, stripeMetodo: g.metodo, tarjeta: g.tarjeta, ultimoError: null } });
+    await registrarEvento({ empresaId, membresiaId: null }, tx, {
+      contactoId: r.contactoId,
+      titulo: `Guardó su tarjeta ${g.tarjeta} para el cobro recurrente «${r.titulo}»`,
+      detalle: 'Los próximos cobros se cargan solos a esta tarjeta.',
+    });
+  });
+}
+
+/** El cliente quita su tarjeta desde el enlace: los próximos cobros le llegan con enlace. */
+export async function quitarTarjetaPublica(token: string): Promise<boolean> {
+  const ref = await buscar(token);
+  if (!ref) return false;
+  const d = await comoEmpresa(ref.empresaId, (tx) => tx.documentoCobro.findUnique({ where: { id: ref.id }, select: { recurrenteId: true } }));
+  if (!d?.recurrenteId) return false;
+  return quitarTarjeta(ref.empresaId, d.recurrenteId, { membresiaId: null, nombre: 'el cliente, desde su enlace' });
 }

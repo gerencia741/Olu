@@ -20,6 +20,7 @@ export const DISPARADORES = {
   PAGO_RECIBIDO: 'Un cliente paga un cobro',
   COTIZACION_ACEPTADA: 'Un cliente acepta una cotización',
   IA_PASA_A_PERSONA: 'La IA pasa una conversación a una persona',
+  COBRO_VENCIDO: 'Un cobro vence sin pagarse',
 } as const;
 export type Disparador = keyof typeof DISPARADORES;
 
@@ -65,6 +66,7 @@ export const FILTROS = {
   PAGO_RECIBIDO: z.object({ soloCompleto: z.boolean().optional().default(true) }),
   COTIZACION_ACEPTADA: z.object({}),
   IA_PASA_A_PERSONA: z.object({}),
+  COBRO_VENCIDO: z.object({}),
   FECHA_CONTACTO: z.object({
     /** Clave de un campo personalizado de tipo fecha. */
     campo: id,
@@ -453,6 +455,7 @@ export type Evento =
   | { tipo: 'PAGO_RECIBIDO'; contactoId: string; documentoId: string; completo: boolean; oportunidadId?: string }
   | { tipo: 'COTIZACION_ACEPTADA'; contactoId: string; documentoId: string; oportunidadId?: string }
   | { tipo: 'IA_PASA_A_PERSONA'; contactoId: string; conversacionId: string; motivo: string }
+  | { tipo: 'COBRO_VENCIDO'; contactoId: string; documentoId: string; oportunidadId?: string }
   /** Por tiempo: ya vienen calculados para una automatización y una ocurrencia (clave). */
   | { tipo: DisparadorDeTiempo; contactoId: string; automatizacionId: string; clave: string; oportunidadId?: string };
 
@@ -507,6 +510,7 @@ export function coincide(disparador: string, filtroGuardado: unknown, e: Evento,
     }
     case 'COTIZACION_ACEPTADA':
     case 'IA_PASA_A_PERSONA':
+    case 'COBRO_VENCIDO':
       return true;
     case 'FECHA_CONTACTO':
     case 'SIN_ACTIVIDAD':

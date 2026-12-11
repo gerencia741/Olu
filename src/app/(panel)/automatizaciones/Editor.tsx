@@ -212,6 +212,9 @@ export function Editor({ inicial, opciones, accion }: { inicial: Definicion; opc
             <span className="ayuda">Pagos en línea (Stripe, PayPhone) y los que alguien registra a mano. Si el cobro está ligado a una oportunidad, los pasos de oportunidad la usan.</span>
           </div>
         )}
+        {d.disparador === 'COBRO_VENCIDO' && (
+          <span className="ayuda">Apenas termina el día de vencimiento de un cobro que sigue sin pagarse del todo (una vez por cobro). Sirve para crear una tarea de seguimiento o avisar al responsable.</span>
+        )}
         {d.disparador === 'IA_PASA_A_PERSONA' && (
           <span className="ayuda">Cuando el asistente de IA deja una conversación para el equipo (el cliente pidió una persona, se quejó, quiere comprar…). Útil para crear una tarea o avisar al responsable.</span>
         )}

@@ -2,7 +2,7 @@
 import { redirect } from 'next/navigation';
 import { Limitador } from '@/captura/antispam.ts';
 import { ipDelPedido } from '@/lib/datos/publico.ts';
-import { pagarConPayphone, pagarConStripe, responderCotizacion } from '@/lib/datos/cobros-publico.ts';
+import { pagarConPayphone, pagarConStripe, quitarTarjetaPublica, responderCotizacion } from '@/lib/datos/cobros-publico.ts';
 
 const porIp = new Limitador(20, 10 * 60_000);
 
@@ -20,6 +20,12 @@ export async function pagar(token: string, forma: 'STRIPE' | 'PAYPHONE', _p: Est
   const r = forma === 'STRIPE' ? await pagarConStripe(token) : await pagarConPayphone(token);
   if ('error' in r) return { error: r.error };
   redirect(r.url);
+}
+
+export async function quitarTarjeta(token: string): Promise<void> {
+  if (await frenar()) return;
+  await quitarTarjetaPublica(token);
+  redirect(`/d/${token}?tarjeta=quitada`);
 }
 
 export async function responder(token: string, acepta: boolean, _p: EstadoPublico, datos: FormData): Promise<EstadoPublico> {

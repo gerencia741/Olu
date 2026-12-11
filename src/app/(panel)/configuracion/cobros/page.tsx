@@ -59,7 +59,7 @@ export default async function ConfigCobros() {
         </Formulario>
         <p className="ayuda">
           Opcional, para que un pago se marque aunque el cliente cierre la pestaña antes de volver: en Stripe → Webhooks, agrega{' '}
-          <code>{`${base}/api/cobros/stripe/${ctx.empresaId}`}</code> con el evento <code>checkout.session.completed</code>. Sin
+          <code>{`${base}/api/cobros/stripe/${ctx.empresaId}`}</code> con los eventos <code>checkout.session.completed</code> y <code>payment_intent.succeeded</code> (este último, para los cobros recurrentes con tarjeta guardada). Sin
           eso, olú igual revisa los pagos pendientes cada pocos minutos.
         </p>
       </section>

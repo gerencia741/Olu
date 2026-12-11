@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Formulario, type Estado } from '@/componentes/Formulario.tsx';
 import { aMonto, totales, LINEA, type Linea } from '@/cobros/reglas.ts';
 
@@ -13,6 +13,8 @@ interface Props {
   productos: { id: string; nombre: string; precio: number }[];
   moneda: string;
   inicial: { oportunidadId: string; titulo: string; notas: string; venceEn: string; lineas: Linea[] };
+  /** Cobro recurrente: sin fecha de vencimiento (la pone cada periodo), título obligatorio y campos propios. */
+  recurrente?: { campos: ReactNode; boton: string };
 }
 
 type Fila = { descripcion: string; cantidad: string; precio: string; descuento: string; impuesto: string; productoId: string | null };
@@ -26,7 +28,7 @@ const aFila = (l: Linea): Fila => ({
   productoId: l.productoId ?? null,
 });
 
-export function EditorDocumento({ accion, tipo, contacto, oportunidades, productos, moneda, inicial }: Props) {
+export function EditorDocumento({ accion, tipo, contacto, oportunidades, productos, moneda, inicial, recurrente }: Props) {
   const vacia = (impuesto = ''): Fila => ({ descripcion: '', cantidad: '1', precio: '', descuento: '', impuesto, productoId: null });
   const [filas, setFilas] = useState<Fila[]>(inicial.lineas.length ? inicial.lineas.map(aFila) : [vacia()]);
   const cambiar = (i: number, p: Partial<Fila>) => setFilas((f) => f.map((x, j) => (j === i ? { ...x, ...p } : x)));
@@ -49,7 +51,7 @@ export function EditorDocumento({ accion, tipo, contacto, oportunidades, product
   const m = (c: number) => new Intl.NumberFormat('es-EC', { style: 'currency', currency: moneda }).format(aMonto(c));
 
   return (
-    <Formulario accion={accion} boton="Guardar borrador">
+    <Formulario accion={accion} boton={recurrente?.boton ?? 'Guardar borrador'}>
       <input type="hidden" name="contactoId" value={contacto.id} />
       <input type="hidden" name="lineas" value={JSON.stringify(lineas)} />
       <div className="pareja tres">
@@ -68,14 +70,23 @@ export function EditorDocumento({ accion, tipo, contacto, oportunidades, product
             ))}
           </select>
         </div>
-        <div className="campo">
-          <label htmlFor="d-vence">{tipo === 'COTIZACION' ? 'Válida hasta' : 'Vence'}</label>
-          <input id="d-vence" name="venceEn" type="date" defaultValue={inicial.venceEn} />
-        </div>
+        {!recurrente && (
+          <div className="campo">
+            <label htmlFor="d-vence">{tipo === 'COTIZACION' ? 'Válida hasta' : 'Vence'}</label>
+            <input id="d-vence" name="venceEn" type="date" defaultValue={inicial.venceEn} />
+          </div>
+        )}
       </div>
       <div className="campo">
-        <label htmlFor="d-titulo">Título (opcional)</label>
-        <input id="d-titulo" name="titulo" maxLength={200} defaultValue={inicial.titulo} placeholder="Mantenimiento anual" />
+        <label htmlFor="d-titulo">{recurrente ? 'Título' : 'Título (opcional)'}</label>
+        <input
+          id="d-titulo"
+          name="titulo"
+          maxLength={200}
+          required={!!recurrente}
+          defaultValue={inicial.titulo}
+          placeholder={recurrente ? 'Mensualidad del plan de mantenimiento' : 'Mantenimiento anual'}
+        />
       </div>
 
       <fieldset className="lineas">
@@ -152,6 +163,8 @@ export function EditorDocumento({ accion, tipo, contacto, oportunidades, product
           <strong>Total {m(calculo.total)}</strong>
         </div>
       </fieldset>
+
+      {recurrente?.campos}
 
       <div className="campo">
         <label htmlFor="d-notas">Notas para el cliente</label>

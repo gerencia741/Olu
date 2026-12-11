@@ -11,6 +11,7 @@ import { procesarPendientes, revisarDisparadoresDeTiempo } from './lib/datos/aut
 import { sincronizarCorreo } from './lib/datos/canales.ts';
 import { procesarCampanas } from './lib/datos/campanas.ts';
 import { revisarIntentosPago } from './lib/datos/cobros-publico.ts';
+import { procesarCobrosRecurrentes } from './lib/datos/cobros-recurrentes.ts';
 
 const marca = globalThis as unknown as {
   procesoAutomatizaciones?: ReturnType<typeof setInterval>;
@@ -26,6 +27,8 @@ if (process.env.AUTOMATIZACIONES_PROCESO !== 'apagado' && !marca.procesoAutomati
     procesarCampanas().catch((e) => console.error('[campanas]', e));
     // Pagos en línea que el cliente no terminó de volver a confirmar (cada 2 minutos).
     revisarIntentosPago().catch((e) => console.error('[cobros]', e));
+    // Cobros recurrentes que les toca salir y cobros vencidos (cada minuto).
+    procesarCobrosRecurrentes().catch((e) => console.error('[recurrentes]', e));
   }, cadaMs);
 }
 

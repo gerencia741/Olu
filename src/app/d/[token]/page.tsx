@@ -3,7 +3,7 @@ import { HojaDocumento } from '@/componentes/HojaDocumento.tsx';
 import { BotonImprimir } from '@/componentes/BotonImprimir.tsx';
 import { dineroExacto } from '@/lib/formato.ts';
 import { aMonto, nombreEstado, TIPOS } from '@/cobros/reglas.ts';
-import { pagar, responder } from './acciones.ts';
+import { pagar, quitarTarjeta, responder } from './acciones.ts';
 import { BotonPagar, Responder } from './Botones.tsx';
 
 export const dynamic = 'force-dynamic';
@@ -15,10 +15,10 @@ export default async function DocumentoPublico({
   searchParams,
 }: {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ pago?: string; respondido?: string }>;
+  searchParams: Promise<{ pago?: string; respondido?: string; tarjeta?: string }>;
 }) {
   const { token } = await params;
-  const { pago, respondido } = await searchParams;
+  const { pago, respondido, tarjeta } = await searchParams;
   const d = await leerDocumentoPublico(token);
   if (!d) {
     return (
@@ -63,7 +63,35 @@ export default async function DocumentoPublico({
         </p>
       )}
 
+      {tarjeta === 'quitada' && (
+        <p className="aviso no-imprimir" role="status">
+          Listo: ya no se cobrará a tu tarjeta. Los próximos cobros te llegarán con un enlace para pagar.
+        </p>
+      )}
+
       <HojaDocumento d={{ ...d, tipoNombre: TIPOS[d.tipo] }} />
+
+      {d.recurrente && (
+        <section className="panel relleno no-imprimir recurrente-publico">
+          <p>
+            <strong>Cobro recurrente:</strong> {d.recurrente.cuando.charAt(0).toLowerCase() + d.recurrente.cuando.slice(1)}.
+          </p>
+          {d.recurrente.tarjeta && d.recurrente.activo && (
+            <form action={quitarTarjeta.bind(null, token)} className="fila-acciones">
+              <span>Se cobra solo a tu {d.recurrente.tarjeta}.</span>
+              <button type="submit" className="secundario">
+                Quitar mi tarjeta
+              </button>
+            </form>
+          )}
+          {pagable && d.recurrente.guardaTarjeta && d.formas.stripe && (
+            <p className="tenue">
+              Si pagas con tarjeta, quedará guardada y los próximos cobros se cargarán solos. Puedes quitarla cuando quieras desde
+              este enlace.
+            </p>
+          )}
+        </section>
+      )}
 
       {d.puedeResponder && (
         <section className="panel relleno no-imprimir">

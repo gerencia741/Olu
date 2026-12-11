@@ -47,6 +47,7 @@ export default async function Cobros({ searchParams }: { searchParams: Promise<{
         <Link href={url({ tipo: 'COBRO' })} className={tipo === 'COBRO' ? 'activo' : ''}>
           Cobros
         </Link>
+        <Link href="/cobros/recurrentes">Recurrentes</Link>
       </nav>
 
       <div className="tarjetas">

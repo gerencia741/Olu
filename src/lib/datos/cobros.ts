@@ -219,7 +219,7 @@ function nuevoToken(): string {
 }
 
 /** Crea con el siguiente número; si otro lo tomó al mismo tiempo, reintenta. */
-async function crearConNumero(tx: Tx, empresaId: string, tipo: TipoDocumento, data: Omit<Prisma.DocumentoCobroUncheckedCreateInput, 'numero' | 'empresaId' | 'tipo' | 'token'>) {
+export async function crearConNumero(tx: Tx, empresaId: string, tipo: TipoDocumento, data: Omit<Prisma.DocumentoCobroUncheckedCreateInput, 'numero' | 'empresaId' | 'tipo' | 'token'>) {
   // Bloqueo por empresa y tipo durante la transacción: dos altas a la vez no chocan.
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`cobros:${empresaId}:${tipo}`}))`;
   const ultimo = await tx.documentoCobro.aggregate({ where: { tipo }, _max: { numero: true } });

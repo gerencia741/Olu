@@ -22,69 +22,70 @@ datasource db {
 
 /// Cada cliente del CRM (tenant).
 model Empresa {
-  id          String   @id @default(cuid())
-  nombre      String
-  slug        String   @unique
+  id             String   @id @default(cuid())
+  nombre         String
+  slug           String   @unique
   /// Plantilla con la que arranco: SEGUROS, AUTOS, GENERICA...
-  industria   String
+  industria      String
   /// Modulos por industria encendidos (ver src/modulos/registro.ts): SEGUROS...
-  modulos     String[] @default([])
-  moneda      String   @default("USD")
+  modulos        String[] @default([])
+  moneda         String   @default("USD")
   /// Zona IANA para fechas y vencimientos (America/Guayaquil, Europe/Madrid...).
-  zonaHoraria String   @default("America/Guayaquil")
+  zonaHoraria    String   @default("America/Guayaquil")
   /// Firma de los webhooks que salen de sus automatizaciones (HMAC-SHA256).
   secretoWebhook String?
-  creadoEn    DateTime @default(now())
+  creadoEn       DateTime @default(now())
 
-  membresias       Membresia[]
-  roles            Rol[]
-  campos           DefinicionCampo[]
-  companias        Compania[]
-  contactos        Contacto[]
-  productos        Producto[]
-  embudos          Embudo[]
-  etapas           Etapa[]
-  oportunidades    Oportunidad[]
-  lineas           OportunidadProducto[]
-  actividades      Actividad[]
-  auditoria        Auditoria[]
-  canales          Canal[]
-  conversaciones   Conversacion[]
-  mensajes         Mensaje[]
-  automatizaciones Automatizacion[]
-  ejecuciones      EjecucionAutomatizacion[]
-  calendarios      Calendario[]
-  citas            Cita[]
-  formularios      Formulario[]
-  envios           EnvioFormulario[]
-  paginas          Pagina[]
-  productosSeguro  ProductoSeguro[]
-  polizas          Poliza[]
-  documentosPoliza DocumentoPoliza[]
-  cobrosComision   CobroComision[]
-  suscripcion      Suscripcion?
-  campanas         Campana[]
-  destinatarios    DestinatarioCampana[]
-  listas           ListaContactos[]
-  importaciones    Importacion[]
-  plantillasCorreo PlantillaCorreo[]
-  documentosCobro  DocumentoCobro[]
-  pagos            Pago[]
-  intentosPago     IntentoPago[]
-  proveedoresPago  ProveedorPago[]
-  asistenteIA      AsistenteIA?
-  usoIA            UsoIA[]
+  membresias        Membresia[]
+  roles             Rol[]
+  campos            DefinicionCampo[]
+  companias         Compania[]
+  contactos         Contacto[]
+  productos         Producto[]
+  embudos           Embudo[]
+  etapas            Etapa[]
+  oportunidades     Oportunidad[]
+  lineas            OportunidadProducto[]
+  actividades       Actividad[]
+  auditoria         Auditoria[]
+  canales           Canal[]
+  conversaciones    Conversacion[]
+  mensajes          Mensaje[]
+  automatizaciones  Automatizacion[]
+  ejecuciones       EjecucionAutomatizacion[]
+  calendarios       Calendario[]
+  citas             Cita[]
+  formularios       Formulario[]
+  envios            EnvioFormulario[]
+  paginas           Pagina[]
+  productosSeguro   ProductoSeguro[]
+  polizas           Poliza[]
+  documentosPoliza  DocumentoPoliza[]
+  cobrosComision    CobroComision[]
+  suscripcion       Suscripcion?
+  campanas          Campana[]
+  destinatarios     DestinatarioCampana[]
+  listas            ListaContactos[]
+  importaciones     Importacion[]
+  plantillasCorreo  PlantillaCorreo[]
+  documentosCobro   DocumentoCobro[]
+  cobrosRecurrentes CobroRecurrente[]
+  pagos             Pago[]
+  intentosPago      IntentoPago[]
+  proveedoresPago   ProveedorPago[]
+  asistenteIA       AsistenteIA?
+  usoIA             UsoIA[]
 }
 
 /// Persona que inicia sesion. Es global: una misma persona puede pertenecer a
 /// varias empresas, con un rol distinto en cada una.
 model Usuario {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  nombre       String
-  passwordHash String
-  activo       Boolean  @default(true)
-  creadoEn     DateTime @default(now())
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  nombre             String
+  passwordHash       String
+  activo             Boolean   @default(true)
+  creadoEn           DateTime  @default(now())
   /// Cuándo confirmó que el correo es suyo (enlace enviado al alta).
   correoVerificadoEn DateTime?
   /// Las sesiones abiertas antes de esto dejan de valer.
@@ -115,8 +116,8 @@ model Membresia {
   contactos          Contacto[]
   oportunidades      Oportunidad[]
   auditoria          Auditoria[]
-  tareasAsignadas    Actividad[]     @relation("Asignado")
-  actividadesCreadas Actividad[]     @relation("Autor")
+  tareasAsignadas    Actividad[]       @relation("Asignado")
+  actividadesCreadas Actividad[]       @relation("Autor")
   canalesResponsable Canal[]
   mensajesEnviados   Mensaje[]
   citas              Cita[]
@@ -128,6 +129,7 @@ model Membresia {
   importaciones      Importacion[]
   plantillasCorreo   PlantillaCorreo[]
   documentosCobro    DocumentoCobro[]
+  cobrosRecurrentes  CobroRecurrente[]
   pagosRegistrados   Pago[]
 
   @@unique([empresaId, usuarioId])
@@ -220,15 +222,16 @@ model Contacto {
   importacionId String?
   importacion   Importacion? @relation(fields: [importacionId], references: [id], onDelete: SetNull)
 
-  oportunidades  Oportunidad[]
-  actividades    Actividad[]
-  conversaciones Conversacion[]
-  ejecuciones    EjecucionAutomatizacion[]
-  citas          Cita[]
-  envios         EnvioFormulario[]
-  polizas        Poliza[]
-  campanas       DestinatarioCampana[]
-  documentosCobro DocumentoCobro[]
+  oportunidades     Oportunidad[]
+  actividades       Actividad[]
+  conversaciones    Conversacion[]
+  ejecuciones       EjecucionAutomatizacion[]
+  citas             Cita[]
+  envios            EnvioFormulario[]
+  polizas           Poliza[]
+  campanas          DestinatarioCampana[]
+  documentosCobro   DocumentoCobro[]
+  cobrosRecurrentes CobroRecurrente[]
 
   @@index([empresaId, propietarioId])
   @@index([importacionId])
@@ -316,10 +319,11 @@ model Oportunidad {
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 
-  lineas      OportunidadProducto[]
-  actividades Actividad[]
-  polizas     Poliza[]
-  documentosCobro DocumentoCobro[]
+  lineas            OportunidadProducto[]
+  actividades       Actividad[]
+  polizas           Poliza[]
+  documentosCobro   DocumentoCobro[]
+  cobrosRecurrentes CobroRecurrente[]
 
   @@index([empresaId, embudoId, etapaId])
   @@index([empresaId, propietarioId])
@@ -416,8 +420,9 @@ model Canal {
   activo   Boolean  @default(true)
   creadoEn DateTime @default(now())
 
-  conversaciones Conversacion[]
-  campanas       Campana[]
+  conversaciones    Conversacion[]
+  campanas          Campana[]
+  cobrosRecurrentes CobroRecurrente[]
 
   @@unique([empresaId, tipo, identificador])
 }
@@ -864,8 +869,8 @@ model Campana {
   canal   Canal  @relation(fields: [canalId], references: [id], onDelete: Restrict)
 
   /// Correo y canal de prueba: asunto y texto con {{variables}}.
-  asunto String?
-  texto  String  @default("")
+  asunto     String?
+  texto      String   @default("")
   /// WhatsApp: plantilla aprobada en Meta, su idioma y qué va en cada {{1}}, {{2}}...
   plantilla  String?
   idioma     String   @default("es")
@@ -936,9 +941,9 @@ model ListaContactos {
   empresaId String
   empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
 
-  nombre String
+  nombre     String
   /// FiltroContactos (src/contactos/filtros.ts).
-  filtro Json   @default("{}")
+  filtro     Json    @default("{}")
   /// Compartida: la ve todo el equipo (cada quien con su alcance). Si no, solo quien la creó.
   compartida Boolean @default(true)
 
@@ -958,11 +963,11 @@ model Importacion {
   empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
 
   archivo      String
-  creados      Int     @default(0)
-  actualizados Int     @default(0)
-  omitidos     Int     @default(0)
+  creados      Int       @default(0)
+  actualizados Int       @default(0)
+  omitidos     Int       @default(0)
   /// [{ fila, motivo }] de las filas que no entraron (las primeras 200).
-  errores      Json    @default("[]")
+  errores      Json      @default("[]")
   deshechaEn   DateTime?
 
   autorId String?
@@ -1011,9 +1016,9 @@ model DocumentoCobro {
   numero Int
 
   contactoId    String
-  contacto      Contacto     @relation(fields: [contactoId], references: [id], onDelete: Cascade)
+  contacto      Contacto         @relation(fields: [contactoId], references: [id], onDelete: Cascade)
   oportunidadId String?
-  oportunidad   Oportunidad? @relation(fields: [oportunidadId], references: [id], onDelete: SetNull)
+  oportunidad   Oportunidad?     @relation(fields: [oportunidadId], references: [id], onDelete: SetNull)
   /// La cotización de la que salió este cobro.
   origenId      String?
   origen        DocumentoCobro?  @relation("Origen", fields: [origenId], references: [id], onDelete: SetNull)
@@ -1051,7 +1056,15 @@ model DocumentoCobro {
   pagos    Pago[]
   intentos IntentoPago[]
 
+  /// Cobro que salió de un cobro recurrente, y cuál de sus periodos es (1, 2, 3…).
+  recurrenteId     String?
+  recurrente       CobroRecurrente? @relation(fields: [recurrenteId], references: [id], onDelete: SetNull)
+  periodo          Int?
+  /// Se avisó que venció sin pagar (disparador «un cobro vence sin pagarse»).
+  vencidoAvisadoEn DateTime?
+
   @@unique([empresaId, tipo, numero])
+  @@unique([recurrenteId, periodo])
   @@index([empresaId, tipo, estado])
   @@index([empresaId, contactoId])
 }
@@ -1064,7 +1077,7 @@ model Pago {
   documentoId String
   documento   DocumentoCobro @relation(fields: [documentoId], references: [id], onDelete: Cascade)
 
-  monto      Decimal @db.Decimal(14, 2)
+  monto      Decimal  @db.Decimal(14, 2)
   /// STRIPE | PAYPHONE | TRANSFERENCIA | EFECTIVO | TARJETA | OTRO
   metodo     String
   referencia String?
@@ -1132,11 +1145,11 @@ model AsistenteIA {
   empresaId String  @unique
   empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
 
-  activo Boolean @default(false)
+  activo  Boolean  @default(false)
   /// SUGERIR: propone respuestas al equipo. AUTOMATICO: además responde solo.
-  modo   String  @default("SUGERIR")
+  modo    String   @default("SUGERIR")
   /// Nombre con que se presenta.
-  nombre String  @default("Asistente")
+  nombre  String   @default("Asistente")
   /// Canales donde responde solo; vacío = todos.
   canales String[]
 
@@ -1166,4 +1179,63 @@ model UsoIA {
   salida    Int     @default(0)
 
   @@unique([empresaId, mes, tipo])
+}
+
+/// Cobro que se repite (src/cobros/recurrentes.ts): cada periodo crea un
+/// DocumentoCobro, manda el enlace y, si el cliente guardó su tarjeta, la cobra.
+model CobroRecurrente {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  contactoId    String
+  contacto      Contacto     @relation(fields: [contactoId], references: [id], onDelete: Cascade)
+  oportunidadId String?
+  oportunidad   Oportunidad? @relation(fields: [oportunidadId], references: [id], onDelete: SetNull)
+
+  titulo String
+  lineas Json    @default("[]")
+  notas  String  @default("")
+  moneda String
+  total  Decimal @default(0) @db.Decimal(14, 2)
+
+  /// SEMANAL | MENSUAL | TRIMESTRAL | SEMESTRAL | ANUAL
+  frecuencia    String
+  /// Día del primer cobro (aaaa-mm-dd, en la zona de la empresa): marca el día de los siguientes.
+  diaInicio     String
+  /// Cuándo sale el siguiente; null si ya terminó o se canceló.
+  proximoEn     DateTime?
+  /// Cuántos cobros en total; null = hasta que se cancele.
+  cuotas        Int?
+  emitidos      Int       @default(0)
+  diasParaPagar Int       @default(5)
+  /// ACTIVO | PAUSADO | TERMINADO | CANCELADO
+  estado        String    @default("ACTIVO")
+
+  /// Por dónde se manda el enlace de cada cobro (null: no se manda).
+  canalId   String?
+  canal     Canal?  @relation(fields: [canalId], references: [id], onDelete: SetNull)
+  mensaje   String  @default("")
+  /// WhatsApp fuera de las 24 h: plantilla con {{1}} nombre, {{2}} monto, {{3}} enlace.
+  plantilla String  @default("")
+
+  /// Cobrar solo la tarjeta que el cliente guardó al pagar el primero (Stripe de la empresa).
+  cobroAutomatico Boolean @default(false)
+  stripeCliente   String?
+  stripeMetodo    String?
+  /// "Visa •••• 4242"
+  tarjeta         String?
+  /// Lo último que salió mal (tarjeta rechazada, mensaje no enviado…).
+  ultimoError     String?
+
+  autorId String?
+  autor   Membresia? @relation(fields: [autorId], references: [id], onDelete: SetNull)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  documentos DocumentoCobro[]
+
+  @@index([estado, proximoEn])
+  @@index([empresaId, contactoId])
 }

@@ -228,6 +228,23 @@ test('cotizaciones, cobros, pagos y formas de pago tampoco cruzan de empresa', a
   });
 });
 
+test('los cobros recurrentes no cruzan de empresa', async () => {
+  const deB = await comoEmpresa(B.empresaId, (tx) =>
+    tx.cobroRecurrente.create({
+      data: { empresaId: B.empresaId, contactoId: B.contactoId, titulo: 'mensualidad de B', moneda: 'USD', total: 30, frecuencia: 'MENSUAL', diaInicio: '2030-01-15' },
+    }),
+  );
+  assert.equal(await conEmpresa(A, (tx) => tx.cobroRecurrente.count({ where: { id: deB.id } })), 0);
+  const cambiados = await conEmpresa(A, (tx) => tx.cobroRecurrente.updateMany({ where: { id: deB.id }, data: { estado: 'CANCELADO' } }));
+  assert.equal(cambiados.count, 0);
+  await assert.rejects(
+    conEmpresa(A, (tx) =>
+      tx.cobroRecurrente.create({ data: { empresaId: B.empresaId, contactoId: B.contactoId, titulo: 'x', moneda: 'USD', frecuencia: 'MENSUAL', diaInicio: '2030-01-15' } }),
+    ),
+  );
+  await comoEmpresa(B.empresaId, (tx) => tx.cobroRecurrente.delete({ where: { id: deB.id } }));
+});
+
 test('el asistente de IA y su uso no cruzan de empresa', async () => {
   const deB = await comoEmpresa(B.empresaId, async (tx) => {
     const asistente = await tx.asistenteIA.upsert({
