@@ -608,6 +608,12 @@ function CuerpoPaso({ p, pid, cambiar, opciones, disparador }: { p: Paso; pid: s
               <textarea id={`${pid}-texto`} rows={3} value={p.texto} onChange={(e) => cambiar({ texto: e.target.value })} />
             </div>
           )}
+          {(tipoCanal === 'MESSENGER' || tipoCanal === 'INSTAGRAM') && (
+            <span className="ayuda">
+              Solo llega si el contacto escribió por este canal en las últimas 24 h (Meta no deja escribir primero). Úsalo con
+              disparadores como «llega un mensaje».
+            </span>
+          )}
           {tipoCanal === 'WHATSAPP' && (
             <div className="pareja">
               <div className="campo">

@@ -8,6 +8,7 @@ import { registrarEvento } from './actividades.ts';
 import { descifrar } from '@/canales/cifrado.ts';
 import {
   esCorreo,
+  esRedSocial,
   esTipoCanal,
   LARGO_MAXIMO,
   minutosDeVentana,
@@ -17,11 +18,24 @@ import {
   type TipoCanal,
 } from '@/canales/comun.ts';
 import { enviarPlantilla, enviarTexto, type CredencialesWhatsApp } from '@/canales/whatsapp.ts';
+import { enviarMeta, ventanaMeta, type CredencialesMeta } from '@/canales/meta.ts';
 import { enviarCorreo, type CredencialesCorreo } from '@/canales/correo.ts';
 import type { Estado } from '@/componentes/Formulario.tsx';
 import type { Evento } from '@/automatizaciones/reglas.ts';
 import { emitir } from './automatizaciones.ts';
 import { esPedidoDeBaja } from '@/campanas/reglas.ts';
+
+/** Messenger / Instagram: ¿la app de Meta tiene aprobado «Human Agent» (responder hasta 7 días)? */
+function conAgenteHumano(credenciales: string | null): boolean {
+  if (!credenciales) return false;
+  try {
+    return !!descifrar<CredencialesMeta>(credenciales).agenteHumano;
+  } catch {
+    return false;
+  }
+}
+
+const SIN_VENTANA_META = 'Pasaron más de 24 h desde el último mensaje del cliente: Meta ya no deja responder por aquí.';
 
 export type Filtro = 'abiertas' | 'no-leidas' | 'cerradas';
 
@@ -115,8 +129,12 @@ export interface VistaConversacion {
   direccion: string;
   cerrada: boolean;
   noLeida: boolean;
-  /** WhatsApp: si se puede escribir texto libre y por cuantos minutos mas. */
-  ventana: { abierta: boolean; minutos: number } | null;
+  /**
+   * WhatsApp, Messenger e Instagram: si se puede escribir texto libre y por
+   * cuántos minutos más. "agente": Messenger/Instagram pasadas las 24 h, con
+   * el permiso Human Agent (hasta 7 días, solo personas).
+   */
+  ventana: { abierta: boolean; minutos: number; agente?: boolean } | null;
   asuntoSugerido: string | null;
   mensajes: VistaMensaje[];
   /** Estado del asistente de IA en esta conversación. */
@@ -150,7 +168,7 @@ export async function cargarConversacion(ctx: Contexto, id: string): Promise<Vis
         iaMotivo: true,
         iaRespuestas: true,
         contacto: { select: { id: true, nombres: true, apellidos: true } },
-        canal: { select: { nombre: true, tipo: true, activo: true } },
+        canal: { select: { nombre: true, tipo: true, activo: true, credenciales: true } },
       },
     });
     if (!c) return null;
@@ -196,7 +214,12 @@ export async function cargarConversacion(ctx: Contexto, id: string): Promise<Vis
       ventana:
         tipo === 'WHATSAPP'
           ? { abierta: ventanaAbierta(c.ultimoEntranteEn, ahora), minutos: minutosDeVentana(c.ultimoEntranteEn, ahora) }
-          : null,
+          : esRedSocial(tipo)
+            ? (() => {
+                const v = ventanaMeta(c.ultimoEntranteEn, ahora, conAgenteHumano(c.canal.credenciales));
+                return { abierta: v.libre || v.agente, minutos: v.minutos, agente: v.agente };
+              })()
+            : null,
       asuntoSugerido: tipo === 'CORREO' ? (ultimoAsunto ? responderA(ultimoAsunto) : null) : null,
       mensajes,
       ia: { pausada: c.iaPausada, motivo: c.iaMotivo, respuestas: c.iaRespuestas },
@@ -269,6 +292,12 @@ export async function enviarEnConversacion(ctx: Contexto, id: string, datos: For
     if (!c.canal.activo) return { error: `El canal ${c.canal.nombre} está desactivado.` } as const;
 
     const tipo = tipoDe(c.canal.tipo);
+    let conAgente = false;
+    if (esRedSocial(tipo)) {
+      const v = ventanaMeta(c.ultimoEntranteEn, new Date(), conAgenteHumano(c.canal.credenciales));
+      if (!v.libre && !v.agente) return { error: SIN_VENTANA_META } as const;
+      conAgente = v.agente;
+    }
     const usarPlantilla = tipo === 'WHATSAPP' && !ventanaAbierta(c.ultimoEntranteEn, new Date());
     if (usarPlantilla && !plantilla) {
       return { error: 'Pasaron más de 24 h desde el último mensaje del cliente: WhatsApp solo permite una plantilla aprobada.' } as const;
@@ -313,6 +342,7 @@ export async function enviarEnConversacion(ctx: Contexto, id: string, datos: For
       para: c.direccion,
       asunto,
       usarPlantilla,
+      conAgente,
       enRespuestaA: ultimo?.sentido === 'ENTRANTE' ? ultimo.idExterno : null,
     } as const;
   });
@@ -344,6 +374,8 @@ async function entregar(d: {
   cuerpo: string;
   html?: string;
   usarPlantilla: boolean;
+  /** Messenger / Instagram fuera de las 24 h: etiqueta HUMAN_AGENT. */
+  conAgente?: boolean;
   plantilla: string;
   idioma: string;
   enRespuestaA: string | null;
@@ -354,6 +386,9 @@ async function entregar(d: {
   try {
     if (d.tipo === 'PRUEBA') return { idExterno: `prueba-${randomBytes(8).toString('hex')}` };
     if (!d.canal.credenciales) throw new Error('El canal no tiene credenciales configuradas.');
+    if (esRedSocial(d.tipo)) {
+      return { idExterno: await enviarMeta(descifrar<CredencialesMeta>(d.canal.credenciales), d.para, d.cuerpo, !!d.conAgente) };
+    }
     if (d.tipo === 'WHATSAPP') {
       const cred = descifrar<CredencialesWhatsApp>(d.canal.credenciales);
       return {
@@ -422,7 +457,20 @@ export async function enviarAutomatico(
     const tipo = tipoDe(canal.tipo);
     const telefono = soloDigitos(contacto.telefono ?? '');
     const correo = contacto.email ? normalizarCorreo(contacto.email) : '';
-    const direccion = opciones.direccion ?? (tipo === 'CORREO' ? correo : tipo === 'WHATSAPP' ? telefono : telefono || correo);
+    // Messenger / Instagram: solo se sigue una conversación que empezó el cliente, dentro de las 24 h.
+    const social = esRedSocial(tipo)
+      ? await tx.conversacion.findFirst({
+          where: { canalId: canal.id, contactoId: contacto.id },
+          select: { direccion: true, ultimoEntranteEn: true },
+          orderBy: { ultimoEntranteEn: { sort: 'desc', nulls: 'last' } },
+        })
+      : null;
+    if (esRedSocial(tipo)) {
+      if (!social) return { error: `El contacto nunca escribió por ${canal.nombre}: en Messenger e Instagram el cliente escribe primero.` };
+      if (!ventanaMeta(social.ultimoEntranteEn, new Date(), false).libre) return { error: SIN_VENTANA_META };
+    }
+    const direccion =
+      social?.direccion ?? opciones.direccion ?? (tipo === 'CORREO' ? correo : tipo === 'WHATSAPP' ? telefono : telefono || correo);
     if (!direccion) return { error: tipo === 'CORREO' ? 'El contacto no tiene correo.' : 'El contacto no tiene teléfono.' };
 
     let conv = await tx.conversacion.findUnique({
@@ -521,6 +569,15 @@ export async function iniciarConversacion(
     if (!canal) return { error: 'Elige un canal activo.' };
 
     const tipo = tipoDe(canal.tipo);
+    if (esRedSocial(tipo)) {
+      const previa = await tx.conversacion.findFirst({
+        where: { canalId: canal.id, contactoId: contacto.id },
+        select: { id: true },
+        orderBy: { ultimoMensajeEn: 'desc' },
+      });
+      if (previa) return { id: previa.id };
+      return { error: `En ${canal.nombre} el cliente tiene que escribir primero: Meta no deja empezar la conversación.` };
+    }
     const telefono = soloDigitos(contacto.telefono ?? '');
     const correo = contacto.email ? normalizarCorreo(contacto.email) : '';
     const direccion = tipo === 'CORREO' ? correo : tipo === 'WHATSAPP' ? telefono : telefono || correo;
@@ -560,7 +617,13 @@ export interface Entrante {
   fecha: Date;
 }
 
-const ORIGEN: Record<TipoCanal, string> = { WHATSAPP: 'WhatsApp', CORREO: 'Correo', PRUEBA: 'Canal de prueba' };
+const ORIGEN: Record<TipoCanal, string> = {
+  WHATSAPP: 'WhatsApp',
+  CORREO: 'Correo',
+  MESSENGER: 'Facebook',
+  INSTAGRAM: 'Instagram',
+  PRUEBA: 'Canal de prueba',
+};
 
 /** Contacto por correo o teléfono (mismo criterio que mismoTelefono). */
 export async function buscarContacto(tx: Tx, de: string): Promise<string | null> {
@@ -618,13 +681,15 @@ export async function recibirMensaje(empresaId: string, canalId: string, e: Entr
       });
       const primero = !conv;
       if (!conv) {
-        let contactoId = await buscarContacto(tx, e.de);
+        // En Messenger e Instagram "de" es el id que da Meta, no un teléfono: no se busca por él.
+        const social = esRedSocial(tipoDe(canal.tipo));
+        let contactoId = social ? null : await buscarContacto(tx, e.de);
         if (!contactoId) {
           const nuevo = await tx.contacto.create({
             data: {
               empresaId,
-              nombres: e.nombre?.slice(0, 120) || e.de,
-              ...(esCorreo(e.de) ? { email: e.de } : { telefono: `+${e.de}` }),
+              nombres: e.nombre?.slice(0, 120) || (social ? `Cliente de ${ORIGEN[tipoDe(canal.tipo)]}` : e.de),
+              ...(social ? {} : esCorreo(e.de) ? { email: e.de } : { telefono: `+${e.de}` }),
               origen: ORIGEN[tipoDe(canal.tipo)],
               propietarioId: canal.responsableId,
             },
@@ -708,6 +773,7 @@ export async function responderPorIA(
     if (!c || !c.canal.activo) return { error: 'El canal no está activo.' };
     const tipo = tipoDe(c.canal.tipo);
     if (tipo === 'WHATSAPP' && !ventanaAbierta(c.ultimoEntranteEn, new Date())) return { error: 'Fuera de la ventana de 24 h de WhatsApp.' };
+    if (esRedSocial(tipo) && !ventanaMeta(c.ultimoEntranteEn, new Date(), false).libre) return { error: SIN_VENTANA_META };
     const ultimo = c.mensajes[0];
     const asunto = tipo === 'CORREO' ? (ultimo?.asunto ? responderA(ultimo.asunto) : `Mensaje de ${c.empresa.nombre}`) : null;
     const m = await tx.mensaje.create({
@@ -767,7 +833,7 @@ async function anotarRespuestaACampana(
     orderBy: { enviadoEn: 'desc' },
     select: { id: true, respondioEn: true, bajaEn: true },
   });
-  const baja = tipo !== 'PRUEBA' && esPedidoDeBaja(texto);
+  const baja = (tipo === 'CORREO' || tipo === 'WHATSAPP') && esPedidoDeBaja(texto);
   if (d && (!d.respondioEn || (baja && !d.bajaEn))) {
     await tx.destinatarioCampana.update({
       where: { id: d.id },

@@ -8,6 +8,7 @@ import { Encabezado, filtroDe } from '../Encabezado.tsx';
 import { Refresco } from '../Refresco.tsx';
 import { Redactar } from '../Redactar.tsx';
 import { IconoCanal } from '../IconoCanal.tsx';
+import { esRedSocial, TIPOS_CANAL } from '@/canales/comun.ts';
 import { cerrar, iaEnConversacion, responder, resumir, sugerir } from '../acciones.ts';
 import { asistenteDeEmpresa } from '@/lib/datos/ia.ts';
 import { Formulario } from '@/componentes/Formulario.tsx';
@@ -37,7 +38,9 @@ export default async function PaginaConversacion({
   if (!c) notFound();
   const filas = await listarConversaciones(ctx, filtro);
   const zona = ctx.empresa.zonaHoraria;
-  const soloPlantilla = c.ventana !== null && !c.ventana.abierta;
+  const social = esRedSocial(c.canal.tipo);
+  const soloPlantilla = !social && c.ventana !== null && !c.ventana.abierta;
+  const sinVentana = social && !c.ventana?.abierta;
   const ia = await asistenteDeEmpresa(ctx);
   const iaResponde = ia?.modo === 'AUTOMATICO' && (!ia.canales.length || ia.canales.includes(c.canalId));
 
@@ -54,9 +57,9 @@ export default async function PaginaConversacion({
                 {c.contacto.nombre}
               </Link>
               <div className="tenue">
-                {c.canal.nombre} · {c.canal.tipo === 'WHATSAPP' ? `+${c.direccion}` : c.direccion}
+                {c.canal.nombre} · {c.canal.tipo === 'WHATSAPP' ? `+${c.direccion}` : social ? TIPOS_CANAL[c.canal.tipo] : c.direccion}
                 {c.ventana?.abierta &&
-                  ` · ventana abierta ${c.ventana.minutos >= 60 ? `${Math.floor(c.ventana.minutos / 60)} h` : `${c.ventana.minutos} min`} más`}
+                  ` · ${c.ventana.agente ? 'solo respuestas del equipo' : 'ventana abierta'} ${c.ventana.minutos >= 2880 ? `${Math.floor(c.ventana.minutos / 1440)} días` : c.ventana.minutos >= 60 ? `${Math.floor(c.ventana.minutos / 60)} h` : `${c.ventana.minutos} min`} más`}
               </div>
             </div>
             <form action={cerrar.bind(null, c.id, !c.cerrada)} style={{ marginLeft: 'auto' }}>
@@ -102,7 +105,12 @@ export default async function PaginaConversacion({
             ))}
           </ol>
 
-          {c.canal.activo ? (
+          {c.canal.activo && sinVentana ? (
+            <p className="vacio">
+              Pasaron más de 24 h desde el último mensaje del cliente: {TIPOS_CANAL[c.canal.tipo]} ya no deja responder. Cuando vuelva a
+              escribir, podrás contestarle aquí.
+            </p>
+          ) : c.canal.activo ? (
             <Redactar
               accion={responder.bind(null, c.id)}
               tipo={c.canal.tipo}

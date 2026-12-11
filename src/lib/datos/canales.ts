@@ -4,7 +4,8 @@ import { comoEmpresa, comoSistema, type Tx } from '../db.ts';
 import { enEmpresa, puede, type Contexto } from '../contexto.ts';
 import { auditar, responsablesAsignables, texto } from './comun.ts';
 import { cifrar, descifrar } from '@/canales/cifrado.ts';
-import { esCorreo, esTipoCanal, normalizarCorreo, soloDigitos, TIPOS_CANAL, type TipoCanal } from '@/canales/comun.ts';
+import { esCorreo, esRedSocial, esTipoCanal, normalizarCorreo, soloDigitos, TIPOS_CANAL, type TipoCanal } from '@/canales/comun.ts';
+import { probarMeta, type CredencialesMeta } from '@/canales/meta.ts';
 import type { CredencialesWhatsApp } from '@/canales/whatsapp.ts';
 import { leerBuzon, type CredencialesCorreo, type EstadoBuzon } from '@/canales/correo.ts';
 import type { Estado } from '@/componentes/Formulario.tsx';
@@ -19,8 +20,10 @@ export interface VistaCanal {
   activo: boolean;
   responsableId: string | null;
   responsable: string | null;
-  /** Solo WhatsApp: lo que se pega en Meta al configurar el webhook. No es secreto. */
+  /** WhatsApp, Messenger e Instagram: lo que se pega en Meta al configurar el webhook. No es secreto. */
   verifyToken: string | null;
+  /** Messenger e Instagram: la app tiene aprobado «Human Agent». */
+  agenteHumano: boolean;
   /** Correo: datos de servidor (sin la clave) para poder editarlos. */
   servidor: { smtpHost: string; smtpPuerto: number; imapHost: string; imapPuerto: number; usuario: string } | null;
   tieneCredenciales: boolean;
@@ -50,9 +53,15 @@ function aVista(c: {
   const tipo = esTipoCanal(c.tipo) ? c.tipo : 'PRUEBA';
   let verifyToken: string | null = null;
   let servidor: VistaCanal['servidor'] = null;
+  let agenteHumano = false;
   if (c.credenciales) {
     try {
       if (tipo === 'WHATSAPP') verifyToken = descifrar<CredencialesWhatsApp>(c.credenciales).verifyToken;
+      if (esRedSocial(tipo)) {
+        const m = descifrar<CredencialesMeta>(c.credenciales);
+        verifyToken = m.verifyToken;
+        agenteHumano = !!m.agenteHumano;
+      }
       if (tipo === 'CORREO') {
         const { smtpHost, smtpPuerto, imapHost, imapPuerto, usuario } = descifrar<CredencialesCorreo>(c.credenciales);
         servidor = { smtpHost, smtpPuerto, imapHost, imapPuerto, usuario };
@@ -70,6 +79,7 @@ function aVista(c: {
     responsableId: c.responsableId,
     responsable: c.responsable?.usuario.nombre ?? null,
     verifyToken,
+    agenteHumano,
     servidor,
     tieneCredenciales: Boolean(c.credenciales),
   };
@@ -107,6 +117,16 @@ export async function guardarCanal(ctx: Contexto, id: string | null, datos: Form
   const responsableId = texto(datos, 'responsableId') || null;
   if (!nombre) return { error: 'Ponle un nombre al canal.' };
 
+  // Messenger / Instagram: un token nuevo se prueba con Meta antes de guardarlo
+  // (fuera de la transacción: la llamada puede tardar).
+  const tipoPrevio = id ? (await enEmpresa(ctx, (tx) => tx.canal.findUnique({ where: { id }, select: { tipo: true } })))?.tipo : tipoTexto;
+  const tokenNuevo = texto(datos, 'token');
+  const cuenta = soloDigitos(texto(datos, 'identificador'));
+  if ((tipoPrevio === 'MESSENGER' || tipoPrevio === 'INSTAGRAM') && tokenNuevo && cuenta) {
+    const p = await probarMeta(tokenNuevo, tipoPrevio, cuenta);
+    if ('error' in p) return { error: `Meta no aceptó los datos: ${p.error}` };
+  }
+
   return enEmpresa(ctx, async (tx) => {
     const actual = id ? await tx.canal.findUnique({ where: { id }, select: { tipo: true, credenciales: true } }) : null;
     if (id && !actual) return { error: 'El canal no existe.' };
@@ -131,6 +151,15 @@ export async function guardarCanal(ctx: Contexto, id: string | null, datos: Form
       if (!token || !appSecret) return { error: 'Faltan el token de acceso y el App Secret de Meta.' };
       const verifyToken = String(previas.verifyToken ?? '') || randomBytes(18).toString('base64url');
       credenciales = cifrar({ token, appSecret, verifyToken } satisfies CredencialesWhatsApp);
+    } else if (esRedSocial(tipo)) {
+      identificador = soloDigitos(texto(datos, 'identificador'));
+      const token = texto(datos, 'token') || String(previas.token ?? '');
+      const appSecret = texto(datos, 'appSecret') || String(previas.appSecret ?? '');
+      const quien = tipo === 'MESSENGER' ? 'el id de la página de Facebook' : 'el id de la cuenta de Instagram';
+      if (!identificador) return { error: `Falta ${quien}.` };
+      if (!token || !appSecret) return { error: 'Faltan el token de la página y el App Secret de Meta.' };
+      const verifyToken = String(previas.verifyToken ?? '') || randomBytes(18).toString('base64url');
+      credenciales = cifrar({ token, appSecret, verifyToken, agenteHumano: datos.get('agenteHumano') === 'on' } satisfies CredencialesMeta);
     } else if (tipo === 'CORREO') {
       identificador = normalizarCorreo(texto(datos, 'identificador'));
       if (!esCorreo(identificador)) return { error: 'La dirección de correo no es válida.' };
@@ -258,4 +287,12 @@ export async function sincronizarCorreo(empresaId?: string): Promise<{ leidos: n
     }
   }
   return { leidos, errores };
+}
+
+/** Para los webhooks de Meta: si el cliente ya tiene conversación, no hace falta pedir su nombre. */
+export async function yaConversa(empresaId: string, canalId: string, direccion: string): Promise<boolean> {
+  const c = await comoEmpresa(empresaId, (tx) =>
+    tx.conversacion.findUnique({ where: { canalId_direccion: { canalId, direccion } }, select: { id: true } }),
+  );
+  return !!c;
 }

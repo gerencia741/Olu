@@ -13,7 +13,7 @@ export async function Encabezado() {
     <div className="encabezado-pagina">
       <div>
         <h1>Conversaciones</h1>
-        <p className="subtitulo">WhatsApp, correo y demás canales en una sola bandeja.</p>
+        <p className="subtitulo">WhatsApp, Messenger, Instagram y correo en una sola bandeja.</p>
       </div>
       <div className="fila-acciones">
         <form action={revisarCorreo}>

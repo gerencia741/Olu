@@ -7,7 +7,7 @@ import { enviarAutomatico } from './conversaciones.ts';
 import { registrarEvento } from './actividades.ts';
 import { descifrar } from '@/canales/cifrado.ts';
 import { enviarCorreo, type CredencialesCorreo } from '@/canales/correo.ts';
-import { esTipoCanal, type TipoCanal } from '@/canales/comun.ts';
+import { esTipoCanal, TIPOS_CAMPANA, type TipoCanal } from '@/canales/comun.ts';
 import { rellenar } from '@/automatizaciones/reglas.ts';
 import {
   calcularMetricas,
@@ -103,7 +103,8 @@ export async function listarCampanas(ctx: Contexto) {
 export async function datosEditor(ctx: Contexto) {
   return enEmpresa(ctx, async (tx) => {
     const [canales, etiquetas, origenes, responsables, plantillasCorreo] = await Promise.all([
-      tx.canal.findMany({ where: { activo: true }, select: { id: true, nombre: true, tipo: true }, orderBy: { nombre: 'asc' } }),
+      // Messenger e Instagram no permiten mensajes masivos.
+      tx.canal.findMany({ where: { activo: true, tipo: { in: TIPOS_CAMPANA } }, select: { id: true, nombre: true, tipo: true }, orderBy: { nombre: 'asc' } }),
       tx.$queryRaw<{ e: string }[]>`SELECT DISTINCT unnest("etiquetas") AS e FROM "Contacto" ORDER BY 1 LIMIT 300`,
       tx.contacto.findMany({ where: { origen: { not: null } }, distinct: ['origen'], select: { origen: true }, orderBy: { origen: 'asc' }, take: 100 }),
       responsablesAsignables(ctx, tx),
@@ -229,8 +230,8 @@ export async function guardarCampana(ctx: Contexto, id: string | null, datos: Fo
   if (!f.nombre) return { error: 'Ponle un nombre a la campaña.' };
 
   return enEmpresa(ctx, async (tx) => {
-    const canal = await tx.canal.findFirst({ where: { id: f.canalId, activo: true }, select: { id: true } });
-    if (!canal) return { error: 'Elige un canal activo.' };
+    const canal = await tx.canal.findFirst({ where: { id: f.canalId, activo: true, tipo: { in: TIPOS_CAMPANA } }, select: { id: true } });
+    if (!canal) return { error: 'Elige un canal activo de correo o WhatsApp (Messenger e Instagram no permiten campañas).' };
     if (f.segmento.responsableId && !(await responsablesAsignables(ctx, tx)).some((r) => r.id === f.segmento.responsableId)) {
       return { error: 'Ese responsable no está a tu alcance.' };
     }

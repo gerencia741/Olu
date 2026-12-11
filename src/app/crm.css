@@ -177,6 +177,8 @@ a.enlace-tarjeta:hover { border-color: var(--primario); }
 .icono-canal.WHATSAPP { background: #dcf5e6; color: #13804a; }
 .icono-canal.CORREO { background: var(--primario-suave); color: var(--primario); }
 .icono-canal.PRUEBA { background: #fdf0d8; color: #8a5a00; }
+.icono-canal.MESSENGER { background: #e3eefe; color: #1a5fd0; }
+.icono-canal.INSTAGRAM { background: #fbe4ef; color: #b3215f; }
 
 .hilo { display: flex; flex-direction: column; overflow: hidden; }
 .vacio-hilo { display: grid; place-items: center; color: var(--texto-suave); }

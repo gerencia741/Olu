@@ -348,6 +348,11 @@ Con `AUTOMATIZACIONES_PROCESO=apagado`, `CORREO_PROCESO=apagado` y
    cuando hace falta (disparador *la IA pasa una conversación a una
    persona*). Resumen de la conversación como nota. Viene con los planes que
    traen automatizaciones.
+15. **Facebook Messenger e Instagram** ✓: mensajes directos de una página de
+   Facebook y de una cuenta profesional de Instagram en la misma bandeja, con
+   la API oficial de Meta; respuestas dentro de las 24 h (7 días con *Human
+   Agent*), avisos de entregado y leído, automatizaciones y asistente de IA
+   también ahí. Sin campañas, porque Meta no las permite.
 
 ## Contactos: importar, exportar y listas
 
@@ -395,6 +400,19 @@ En *Configuración → Canales*:
   clave de aplicación). El buzón se lee con *Revisar correo* o con un cron que
   llame `POST /api/canales/correo` con `Authorization: Bearer <CRON_SECRET>`.
   La primera lectura solo marca el punto de partida.
+- **Facebook Messenger e Instagram** (Messenger Platform de Meta). Hace falta
+  una app en Meta for Developers con Messenger (y la API de Instagram para
+  Instagram), el id de la página de Facebook o de la cuenta profesional de
+  Instagram (conectada a una página), un token de la página de larga duración
+  (`pages_messaging` / `instagram_manage_messages`) y el *App Secret*. olú
+  prueba el token al guardarlo y muestra la URL del webhook
+  (`/api/canales/<id>/meta`) y el token de verificación; la firma se valida
+  igual que en WhatsApp. Reglas de Meta: **el cliente escribe primero** (no se
+  puede empezar una conversación ni mandar campañas) y se responde dentro de
+  24 h; con el permiso *Human Agent* aprobado, una persona del equipo puede
+  responder hasta 7 días (las automatizaciones y la IA, solo 24 h). El
+  contacto se crea con el nombre que da Meta y sin teléfono: si ya existía,
+  se junta con *Duplicados*.
 - **Prueba**: no envía nada; permite simular mensajes entrantes.
 
 Las credenciales se guardan cifradas (AES-256-GCM) y nunca llegan al navegador.

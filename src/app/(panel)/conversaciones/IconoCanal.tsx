@@ -1,7 +1,13 @@
 import type { TipoCanal } from '@/canales/comun.ts';
 
-const LETRA: Record<TipoCanal, string> = { WHATSAPP: 'W', CORREO: '@', PRUEBA: 'P' };
-const NOMBRE: Record<TipoCanal, string> = { WHATSAPP: 'WhatsApp', CORREO: 'Correo', PRUEBA: 'Canal de prueba' };
+const LETRA: Record<TipoCanal, string> = { WHATSAPP: 'W', CORREO: '@', MESSENGER: 'M', INSTAGRAM: 'IG', PRUEBA: 'P' };
+const NOMBRE: Record<TipoCanal, string> = {
+  WHATSAPP: 'WhatsApp',
+  CORREO: 'Correo',
+  MESSENGER: 'Facebook Messenger',
+  INSTAGRAM: 'Instagram',
+  PRUEBA: 'Canal de prueba',
+};
 
 export function IconoCanal({ tipo }: { tipo: TipoCanal }) {
   return (

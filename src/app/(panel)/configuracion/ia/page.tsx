@@ -15,7 +15,7 @@ export default async function ConfigIA() {
   return (
     <>
       <p className="subtitulo">
-        Un asistente que contesta a tus clientes por WhatsApp y correo con lo que le cuentes de tu negocio. No inventa
+        Un asistente que contesta a tus clientes por WhatsApp, Messenger, Instagram y correo con lo que le cuentes de tu negocio. No inventa
         precios ni promete nada que no esté escrito aquí: lo que no sabe, se lo pasa a tu equipo.
       </p>
       {!d.disponible && (

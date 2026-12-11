@@ -41,7 +41,17 @@ export function FormularioCanal({
             name="nombre"
             required
             defaultValue={canal?.nombre}
-            placeholder={tipo === 'CORREO' ? 'Ventas (correo)' : tipo === 'WHATSAPP' ? 'WhatsApp ventas' : 'Pruebas'}
+            placeholder={
+              tipo === 'CORREO'
+                ? 'Ventas (correo)'
+                : tipo === 'WHATSAPP'
+                  ? 'WhatsApp ventas'
+                  : tipo === 'MESSENGER'
+                    ? 'Página de Facebook'
+                    : tipo === 'INSTAGRAM'
+                      ? 'Instagram de la tienda'
+                      : 'Pruebas'
+            }
           />
         </div>
         <div className="campo">
@@ -76,6 +86,41 @@ export function FormularioCanal({
               {secreto && <span className="ayuda">{secreto}</span>}
             </div>
           </div>
+        </>
+      )}
+
+      {(tipo === 'MESSENGER' || tipo === 'INSTAGRAM') && (
+        <>
+          <div className="campo">
+            <label htmlFor={`${p}-identificador`}>
+              {tipo === 'MESSENGER' ? 'Id de la página de Facebook' : 'Id de la cuenta profesional de Instagram'}
+            </label>
+            <input id={`${p}-identificador`} name="identificador" required inputMode="numeric" defaultValue={canal?.identificador} />
+            <span className="ayuda">
+              {tipo === 'MESSENGER'
+                ? 'En tu página → Información → Transparencia de la página, o en Meta Business Suite → Configuración.'
+                : 'La cuenta de Instagram tiene que ser profesional y estar conectada a una página de Facebook. El id aparece en Meta for Developers → Instagram → Configuración de la API.'}
+            </span>
+          </div>
+          <div className="pareja">
+            <div className="campo">
+              <label htmlFor={`${p}-token`}>Token de acceso de la página</label>
+              <input id={`${p}-token`} name="token" type="password" autoComplete="off" required={!guardado} />
+              <span className="ayuda">
+                {secreto ??
+                  `De larga duración, con el permiso ${tipo === 'MESSENGER' ? 'pages_messaging' : 'instagram_manage_messages'}. Al guardarlo, olú lo prueba con Meta.`}
+              </span>
+            </div>
+            <div className="campo">
+              <label htmlFor={`${p}-appSecret`}>App Secret</label>
+              <input id={`${p}-appSecret`} name="appSecret" type="password" autoComplete="off" required={!guardado} />
+              {secreto && <span className="ayuda">{secreto}</span>}
+            </div>
+          </div>
+          <label className="casilla-texto">
+            <input type="checkbox" name="agenteHumano" defaultChecked={canal?.agenteHumano} /> Mi app de Meta tiene aprobado el permiso
+            «Human Agent»: el equipo puede responder hasta 7 días después del último mensaje del cliente (si no, solo 24 h).
+          </label>
         </>
       )}
 

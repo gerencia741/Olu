@@ -40,7 +40,7 @@ export default async function ConfigCanales() {
                 <strong>{c.nombre}</strong>
                 <div className="tenue">
                   {TIPOS_CANAL[c.tipo]}
-                  {c.tipo !== 'PRUEBA' && ` · ${c.tipo === 'WHATSAPP' ? `ID ${c.identificador}` : c.identificador}`}
+                  {c.tipo !== 'PRUEBA' && ` · ${c.tipo === 'CORREO' ? c.identificador : `ID ${c.identificador}`}`}
                   {' · '}
                   {c.responsable ? `contactos nuevos para ${c.responsable}` : 'contactos nuevos sin responsable'}
                   {!c.activo && ' · desactivado'}
@@ -69,6 +69,36 @@ export default async function ConfigCanales() {
                   <dt>URL de devolución de llamada</dt>
                   <dd>
                     <code>{`${base}/api/canales/${c.id}/whatsapp`}</code>
+                  </dd>
+                  <dt>Token de verificación</dt>
+                  <dd>
+                    <code>{c.verifyToken}</code>
+                  </dd>
+                </dl>
+              </div>
+            )}
+
+            {(c.tipo === 'MESSENGER' || c.tipo === 'INSTAGRAM') && c.verifyToken && (
+              <div className="datos-webhook">
+                <p>
+                  En Meta for Developers → tu app → {c.tipo === 'MESSENGER' ? 'Messenger' : 'Instagram'} → Webhooks, pega estos datos y
+                  suscribe la {c.tipo === 'MESSENGER' ? 'página' : 'cuenta'} a <code>messages</code>
+                  {c.tipo === 'MESSENGER' ? (
+                    <>
+                      , <code>messaging_postbacks</code> y <code>message_deliveries</code>
+                    </>
+                  ) : (
+                    <>
+                      {' '}y <code>messaging_seen</code>
+                    </>
+                  )}
+                  . El cliente tiene que escribir primero; después se le puede responder durante 24 h
+                  {c.agenteHumano ? ' (7 días el equipo, con Human Agent)' : ''}.
+                </p>
+                <dl>
+                  <dt>URL de devolución de llamada</dt>
+                  <dd>
+                    <code>{`${base}/api/canales/${c.id}/meta`}</code>
                   </dd>
                   <dt>Token de verificación</dt>
                   <dd>

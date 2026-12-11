@@ -3,6 +3,8 @@
 export const TIPOS_CANAL = {
   WHATSAPP: 'WhatsApp',
   CORREO: 'Correo',
+  MESSENGER: 'Facebook Messenger',
+  INSTAGRAM: 'Instagram',
   PRUEBA: 'Prueba (no envía nada)',
 } as const;
 export type TipoCanal = keyof typeof TIPOS_CANAL;
@@ -15,8 +17,22 @@ export function esTipoCanal(v: string): v is TipoCanal {
 export const LARGO_MAXIMO: Record<TipoCanal, number> = {
   WHATSAPP: 4096,
   CORREO: 50_000,
+  MESSENGER: 2000,
+  INSTAGRAM: 1000,
   PRUEBA: 4096,
 };
+
+/**
+ * Messenger e Instagram: el cliente tiene que escribir primero (la empresa
+ * solo responde) y no hay campañas. El contacto se reconoce por el id que da
+ * Meta, no por teléfono ni correo.
+ */
+export function esRedSocial(t: TipoCanal): t is 'MESSENGER' | 'INSTAGRAM' {
+  return t === 'MESSENGER' || t === 'INSTAGRAM';
+}
+
+/** Canales por los que se puede mandar una campaña. */
+export const TIPOS_CAMPANA: TipoCanal[] = ['CORREO', 'WHATSAPP', 'PRUEBA'];
 
 /** Solo digitos: así se guarda y se compara un numero de telefono. */
 export function soloDigitos(telefono: string): string {

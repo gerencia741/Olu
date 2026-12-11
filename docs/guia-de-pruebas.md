@@ -71,6 +71,11 @@ qué hacer y qué debería pasar. Marca ✅ o anota lo que no te cuadre.
 | 5.3 | Simula otro mensaje del mismo teléfono | Sigue en la misma conversación |
 | 5.4 | Cierra la conversación | Sale de la bandeja abierta; se reabre si el cliente vuelve a escribir |
 | 5.5 | En la ficha de un contacto, sección Conversaciones → "Escribir por" | Abre una conversación nueva con ese contacto |
+| 5.6 | Configuración → Canales → Agregar canal → Facebook Messenger (o Instagram) con el id, el token de la página y el App Secret | Si el token no sirve, dice que Meta no lo aceptó; si sirve, muestra la URL del webhook y el token de verificación |
+| 5.7 | Pega esos datos en Meta, suscribe la página a `messages` y escríbele a la página desde otra cuenta | Llega a Conversaciones con el nombre de quien escribe e ícono M (o IG) |
+| 5.8 | Respóndele desde olú | Le llega en Messenger / Instagram; tu mensaje pasa a *Entregado* o *Leído* |
+| 5.9 | Abre una conversación de Messenger de hace más de 24 h | Dice que Meta ya no deja responder (o «solo respuestas del equipo» si marcaste Human Agent) |
+| 5.10 | Nueva campaña | Los canales de Messenger e Instagram no aparecen |
 
 WhatsApp y correo reales necesitan una cuenta conectada (ver README →
 *Conectar canales*).
@@ -205,7 +210,7 @@ consola de plataforma y cobro por suscripción. Falta:
 
 **Canales**
 - SMS y llamadas (con Twilio u otro proveedor): marcar, grabar, buzón de voz.
-- Mensajes de Facebook, Instagram y Google Business en la misma bandeja.
+- Mensajes de Google Business, y comentarios de Facebook e Instagram en la bandeja (hoy entran los mensajes directos).
 
 **Constructores visuales**
 - Sitios y embudos de venta con arrastrar y soltar (hoy las páginas son una plantilla simple).
