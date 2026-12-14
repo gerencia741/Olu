@@ -4,10 +4,9 @@ Pasos para la primera versión en la nube, con la dirección gratuita de
 Railway (el dominio propio va después). El detalle de cada variable está en
 el README, sección *Poner en la nube*.
 
-El archivo `railway.json` ya le dice a Railway cómo compilar (`npm run
-build`), que aplique las migraciones antes de cada versión (`npm run
-db:desplegar`), cómo arrancar (`npm start`) y que revise `/api/salud` antes
-de pasarle el tráfico.
+Railway ya no lee `railway.json` en servicios nuevos (*Config as Code* está
+en desuso), así que las migraciones y el chequeo de salud se configuran a
+mano en el paso 2.6. Sin eso la base queda vacía y la app falla.
 
 ## 1. GitHub
 
@@ -23,8 +22,17 @@ de pasarle el tráfico.
    Railway solo sobre ese repositorio.
 3. En el mismo proyecto: *Create* → *Database* → *PostgreSQL*.
 4. En el servicio de Postgres → *Backups*: activa los respaldos diarios.
-5. En el servicio de la app → *Settings* → *Networking* → *Generate Domain*.
-   Anota la dirección (algo como `olu-production.up.railway.app`).
+   Los respaldos automáticos solo existen en el plan *Pro*; en *Hobby*,
+   saca una copia con `pg_dump` al menos cada semana.
+5. En el servicio de la app → *Settings* → *Networking* → *Generate Domain*
+   (puerto `8080`). Anota la dirección (algo como
+   `olu-production.up.railway.app`).
+6. En el servicio de la app → *Settings* → *Deploy*:
+   - *Pre-deploy Command*: `npm run db:desplegar` (aplica las migraciones).
+   - *Healthcheck Path*: `/api/salud`.
+   - *Custom Start Command*: déjalo vacío (usa `npm start`).
+7. En *Settings* → *Scale*, la región más cercana a tus usuarios (para
+   Ecuador, *US East*), igual en Postgres. En *Source*, la rama `master`.
 
 ## 3. Variables del servicio de la app
 
@@ -36,6 +44,7 @@ En el servicio de la app → *Variables*:
 | `URL_PUBLICA` | `https://` + la dirección del paso 2.5 |
 | `SESSION_SECRET` | genérala (abajo) |
 | `CIFRADO_SECRET` | genérala (abajo) y **guárdala también en tu gestor de contraseñas** |
+| `PORT` | `8080` |
 | `ADMIN_PLATAFORMA` | tu correo |
 | `CORREO_SMTP_HOST`, `CORREO_SMTP_PUERTO`, `CORREO_SMTP_USUARIO`, `CORREO_SMTP_CLAVE`, `CORREO_REMITENTE` | del servicio de correo (paso 4) |
 
