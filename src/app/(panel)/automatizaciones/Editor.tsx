@@ -57,6 +57,8 @@ function pasoNuevo(tipo: TipoPaso, o: Opciones): Paso {
       return { tipo, etapaId: o.etapas[0]?.id ?? '', titulo: '{{nombre_completo}}' };
     case 'NOTA':
       return { tipo, texto: '' };
+    case 'PEDIR_RESENA':
+      return { tipo, canalId: o.canales[0]?.id ?? '', texto: '', plantilla: '', idioma: 'es' };
     case 'CONDICION':
       return { tipo, ...CONDICION_VACIA, si: 'NO_RESPONDIO' };
     case 'SI':
@@ -77,6 +79,7 @@ function filtroInicial(d: Disparador, o: Opciones): Record<string, unknown> {
   if (d === 'OPORTUNIDAD_ESTANCADA') return { dias: 7, etapaId: '' };
   if (d === 'ETIQUETA_AGREGADA') return { etiqueta: '' };
   if (d === 'PAGO_RECIBIDO') return { soloCompleto: true };
+  if (d === 'RESENA_RECIBIDA') return { desde: 1, hasta: 5 };
   return {};
 }
 
@@ -217,6 +220,33 @@ export function Editor({ inicial, opciones, accion }: { inicial: Definicion; opc
         )}
         {d.disparador === 'IA_PASA_A_PERSONA' && (
           <span className="ayuda">Cuando el asistente de IA deja una conversación para el equipo (el cliente pidió una persona, se quejó, quiere comprar…). Útil para crear una tarea o avisar al responsable.</span>
+        )}
+        {d.disparador === 'RESENA_RECIBIDA' && (
+          <>
+            <div className="pareja">
+              <div className="campo">
+                <label htmlFor="a-desde">Desde</label>
+                <select id="a-desde" value={Number(f.desde ?? 1)} onChange={(e) => cambiarFiltro({ desde: Number(e.target.value) })}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {n} estrella{n === 1 ? '' : 's'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="campo">
+                <label htmlFor="a-hasta">Hasta</label>
+                <select id="a-hasta" value={Number(f.hasta ?? 5)} onChange={(e) => cambiarFiltro({ hasta: Number(e.target.value) })}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {n} estrella{n === 1 ? '' : 's'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <span className="ayuda">Cuando el cliente elige sus estrellas en el enlace de reseña. Por ejemplo, de 1 a 3 para avisar al jefe; de 5 a 5 para agradecer.</span>
+          </>
         )}
         {d.disparador === 'CONTRATO_FIRMADO' && (
           <span className="ayuda">Cuando el cliente firma un contrato en su enlace. Si el contrato está ligado a una oportunidad, los pasos de oportunidad la usan (por ejemplo, moverla a «Ganado»).</span>
@@ -760,6 +790,38 @@ function CuerpoPaso({ p, pid, cambiar, opciones, disparador }: { p: Paso; pid: s
           <label htmlFor={`${pid}-nota`}>Nota</label>
           <textarea id={`${pid}-nota`} rows={2} value={p.texto} onChange={(e) => cambiar({ texto: e.target.value })} />
         </div>
+      );
+
+    case 'PEDIR_RESENA':
+      return (
+        <>
+          <div className="campo">
+            <label htmlFor={`${pid}-canal`}>Por</label>
+            {opciones.canales.length ? (
+              <SelectCanal id={`${pid}-canal`} valor={p.canalId} alCambiar={(v) => cambiar({ canalId: v })} canales={opciones.canales} />
+            ) : (
+              <span className="ayuda">No hay canales activos: configúralos en Configuración → Canales.</span>
+            )}
+          </div>
+          <div className="campo">
+            <label htmlFor={`${pid}-texto`}>Mensaje (opcional)</label>
+            <textarea id={`${pid}-texto`} rows={3} value={p.texto} placeholder="Vacío: el mensaje de Reseñas → Configuración" onChange={(e) => cambiar({ texto: e.target.value })} />
+            <span className="ayuda">Usa {'{{enlace_resena}}'} donde va el enlace (si no está, se agrega al final). No se le vuelve a pedir antes de los días que pongas en Reseñas → Configuración.</span>
+          </div>
+          {opciones.canales.find((c) => c.id === p.canalId)?.tipo === 'WHATSAPP' && (
+            <div className="pareja">
+              <div className="campo">
+                <label htmlFor={`${pid}-plantilla`}>Plantilla (si pasaron 24 h)</label>
+                <input id={`${pid}-plantilla`} value={p.plantilla} onChange={(e) => cambiar({ plantilla: e.target.value })} placeholder="pedir_resena" />
+                <span className="ayuda">Con {'{{1}}'} el nombre y {'{{2}}'} el enlace.</span>
+              </div>
+              <div className="campo">
+                <label htmlFor={`${pid}-idioma`}>Idioma</label>
+                <input id={`${pid}-idioma`} value={p.idioma} onChange={(e) => cambiar({ idioma: e.target.value })} />
+              </div>
+            </div>
+          )}
+        </>
       );
 
     case 'WEBHOOK':

@@ -266,6 +266,23 @@ test('los contratos y sus plantillas (con la firma) no cruzan de empresa', async
   });
 });
 
+test('las reseñas y su configuración no cruzan de empresa', async () => {
+  const deB = await comoEmpresa(B.empresaId, async (tx) => {
+    const config = await tx.configResenas.create({ data: { empresaId: B.empresaId, enlaceGoogle: 'https://g.page/r/b/review' } });
+    const solicitud = await tx.solicitudResena.create({ data: { empresaId: B.empresaId, contactoId: B.contactoId, token: `res-${sufijo}-b`, estrellas: 2, comentario: 'Mal servicio' } });
+    return { config, solicitud };
+  });
+  assert.equal(await conEmpresa(A, (tx) => tx.configResenas.count({ where: { id: deB.config.id } })), 0);
+  assert.equal(await conEmpresa(A, (tx) => tx.solicitudResena.count({ where: { token: deB.solicitud.token } })), 0);
+  const cambiados = await conEmpresa(A, (tx) => tx.solicitudResena.updateMany({ where: { id: deB.solicitud.id }, data: { atendidaEn: new Date() } }));
+  assert.equal(cambiados.count, 0);
+  await assert.rejects(conEmpresa(A, (tx) => tx.solicitudResena.create({ data: { empresaId: B.empresaId, contactoId: B.contactoId, token: `res-${sufijo}-x` } })));
+  await comoEmpresa(B.empresaId, async (tx) => {
+    await tx.solicitudResena.delete({ where: { id: deB.solicitud.id } });
+    await tx.configResenas.delete({ where: { id: deB.config.id } });
+  });
+});
+
 test('los cobros recurrentes no cruzan de empresa', async () => {
   const deB = await comoEmpresa(B.empresaId, (tx) =>
     tx.cobroRecurrente.create({

@@ -628,3 +628,23 @@ form.en-linea.peligro button { background: #fff; color: #b42318; border-color: #
 .variables-contrato { columns: 2; column-gap: 24px; }
 .agente-firma { font-size: 11px; word-break: break-word; }
 @media (max-width: 640px) { .variables-contrato { columns: 1; } .bloque-firma { width: 100%; } }
+
+/* Reseñas */
+.resena-publica { max-width: 480px; text-align: center; }
+.resena-publica h1 { font-size: 22px; }
+.resena-publica .formulario { text-align: left; margin-top: 16px; }
+.estrellas-elegir { display: flex; justify-content: center; gap: 6px; margin: 18px 0; flex-wrap: wrap; }
+.estrella { display: grid; justify-items: center; gap: 2px; background: var(--fondo); color: #e0a800; border: 1px solid var(--borde); border-radius: 12px; padding: 8px 10px; min-width: 56px; }
+.estrella span { font-size: 32px; line-height: 1; }
+.estrella small { color: var(--texto-suave); font-size: 12px; }
+.estrella:hover, .estrella:focus-visible { background: #fff7d6; border-color: #e0a800; }
+.estrellas-dadas { font-size: 36px; color: #e0a800; letter-spacing: 4px; margin: 8px 0; }
+.estrellas-dadas .tenue, .estrellas-tabla .tenue { color: var(--borde); }
+.estrellas-tabla { color: #e0a800; letter-spacing: 1px; white-space: nowrap; }
+.estrellas-tabla.baja { color: #b42318; }
+.resena-google-baja { margin-top: 16px; font-size: 13px; }
+.comentario-resena { max-width: 360px; white-space: pre-wrap; font-size: 13px; }
+.barras-estrellas { display: grid; gap: 3px; margin-top: 6px; font-size: 12px; }
+.fila-estrella { display: grid; grid-template-columns: 28px 1fr 24px; align-items: center; gap: 6px; }
+.barra-estrella { height: 8px; background: var(--fondo); border-radius: 4px; overflow: hidden; }
+.barra-estrella span { display: block; height: 100%; background: #e0a800; }

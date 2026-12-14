@@ -367,6 +367,11 @@ Con `AUTOMATIZACIONES_PROCESO=apagado`, `CORREO_PROCESO=apagado` y
    registro de quién firmó, cuándo, desde qué IP y con qué texto (huella
    SHA-256), copia en PDF, aviso al autor y disparador *un cliente firma un
    contrato*.
+19. **Reseñas y reputación** ✓: enlace para que el cliente califique de 1 a
+   5 estrellas (a mano o con el paso *Pedir reseña* de las automatizaciones),
+   invitación a Google para todos, tarea al equipo cuando la calificación es
+   baja, promedio y reparto en el panel, y disparador *un cliente califica su
+   experiencia*.
 
 ## Contactos: importar, exportar y listas
 
@@ -646,6 +651,37 @@ Es una **firma electrónica simple**: deja constancia de la aceptación, pero
 no reemplaza una firma electrónica con certificado (en Ecuador, la que
 emite una entidad acreditada) cuando la ley la exige. Cada empresa decide
 para qué la usa.
+
+## Reseñas
+
+En **Reseñas** se pide a los clientes que califiquen la atención y se sigue
+la reputación de la empresa:
+
+- **Configuración** (permiso *Configurar*): el enlace para escribir una
+  reseña en el Perfil de Empresa de Google (o el Place ID, que olú convierte
+  en enlace), desde cuántas estrellas se invita primero a Google (3, 4 o 5),
+  cada cuántos días se le puede volver a pedir a la misma persona y el
+  mensaje (con `{{nombre}}`, `{{empresa}}` y `{{enlace_resena}}`).
+- **Pedirla**: desde la ficha del contacto (*+ Pedir reseña*), por WhatsApp,
+  correo o solo creando el enlace para mandarlo uno mismo; o con el paso
+  *Pedir reseña* en una automatización (hay una receta: *Pedir reseña
+  después de la cita*). Si se le pidió hace poco, avisa y hay que marcar
+  *Pedir igual*; la automatización simplemente no la repite.
+- **El cliente** abre `/resena/<token>` sin cuenta y toca de 1 a 5
+  estrellas. Con una calificación buena se le agradece y se le invita a
+  publicarla en Google; con una baja se le pregunta qué pasó, se crea una
+  tarea para hoy al responsable del contacto y también ve el enlace de
+  Google, más discreto.
+- **Panel**: promedio, cuántos respondieron, cuántos fueron a Google,
+  reparto por estrellas y las calificaciones bajas *por atender* hasta que
+  alguien las marca como atendidas. Todo queda en la ficha del contacto y
+  corre el disparador *Un cliente califica su experiencia* (con rango de
+  estrellas).
+
+Google prohíbe pedir reseñas solo a los clientes contentos o desviar a los
+descontentos ("review gating"); por eso olú ofrece Google a todos. olú no lee
+ni responde las reseñas publicadas en Google: eso exige la API de Business
+Profile, que Google aprueba por separado.
 
 ## Asistente de IA
 

@@ -22,6 +22,7 @@ export const DISPARADORES = {
   IA_PASA_A_PERSONA: 'La IA pasa una conversación a una persona',
   COBRO_VENCIDO: 'Un cobro vence sin pagarse',
   CONTRATO_FIRMADO: 'Un cliente firma un contrato',
+  RESENA_RECIBIDA: 'Un cliente califica su experiencia (reseña)',
 } as const;
 export type Disparador = keyof typeof DISPARADORES;
 
@@ -69,6 +70,10 @@ export const FILTROS = {
   IA_PASA_A_PERSONA: z.object({}),
   COBRO_VENCIDO: z.object({}),
   CONTRATO_FIRMADO: z.object({}),
+  /** Solo calificaciones entre estas estrellas (1 a 5). */
+  RESENA_RECIBIDA: z
+    .object({ desde: z.number().int().min(1).max(5).default(1), hasta: z.number().int().min(1).max(5).default(5) })
+    .refine((f) => f.desde <= f.hasta, 'El rango de estrellas está al revés'),
   FECHA_CONTACTO: z.object({
     /** Clave de un campo personalizado de tipo fecha. */
     campo: id,
@@ -239,6 +244,16 @@ const PASO_SIMPLE = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('MOVER_OPORTUNIDAD'), etapaId: id }),
   z.object({ tipo: z.literal('CREAR_OPORTUNIDAD'), etapaId: id, titulo: textoCorto(200) }),
   z.object({ tipo: z.literal('NOTA'), texto: textoCorto(2000) }),
+  /** Crea el enlace de reseña y lo manda; no repite antes de los días de Reseñas → Configuración. */
+  z.object({
+    tipo: z.literal('PEDIR_RESENA'),
+    canalId: id,
+    /** Vacío = el mensaje de Reseñas → Configuración. */
+    texto: z.string().trim().max(1000).default(''),
+    /** WhatsApp fuera de la ventana de 24 h: plantilla con {{1}} nombre y {{2}} enlace. */
+    plantilla: z.string().trim().max(120).regex(/^[a-z0-9_]*$/, 'La plantilla solo lleva minúsculas, números y _').optional().default(''),
+    idioma: z.string().trim().max(10).optional().default('es'),
+  }),
   z.object({
     /** Espera hasta un momento relativo a la cita que disparó la automatización (recordatorios). */
     tipo: z.literal('ESPERAR_CITA'),
@@ -292,6 +307,7 @@ export const TIPOS_PASO: Record<TipoPaso, string> = {
   CREAR_OPORTUNIDAD: 'Crear oportunidad',
   MOVER_OPORTUNIDAD: 'Mover oportunidad',
   NOTA: 'Dejar nota en el historial',
+  PEDIR_RESENA: 'Pedir reseña',
   WEBHOOK: 'Enviar a otra app (webhook)',
   TERMINAR: 'Terminar aquí',
 };
@@ -459,6 +475,7 @@ export type Evento =
   | { tipo: 'IA_PASA_A_PERSONA'; contactoId: string; conversacionId: string; motivo: string }
   | { tipo: 'COBRO_VENCIDO'; contactoId: string; documentoId: string; oportunidadId?: string }
   | { tipo: 'CONTRATO_FIRMADO'; contactoId: string; contratoId: string; oportunidadId?: string }
+  | { tipo: 'RESENA_RECIBIDA'; contactoId: string; solicitudId: string; estrellas: number }
   /** Por tiempo: ya vienen calculados para una automatización y una ocurrencia (clave). */
   | { tipo: DisparadorDeTiempo; contactoId: string; automatizacionId: string; clave: string; oportunidadId?: string };
 
@@ -510,6 +527,10 @@ export function coincide(disparador: string, filtroGuardado: unknown, e: Evento,
     case 'PAGO_RECIBIDO': {
       const f = FILTROS.PAGO_RECIBIDO.safeParse(filtroGuardado ?? {});
       return f.success && (!f.data.soloCompleto || e.completo);
+    }
+    case 'RESENA_RECIBIDA': {
+      const f = FILTROS.RESENA_RECIBIDA.safeParse(filtroGuardado ?? {});
+      return f.success && e.estrellas >= f.data.desde && e.estrellas <= f.data.hasta;
     }
     case 'COTIZACION_ACEPTADA':
     case 'IA_PASA_A_PERSONA':

@@ -108,4 +108,19 @@ export const RECETAS: Receta[] = [
       ],
     }),
   },
+  {
+    clave: 'resena',
+    titulo: 'Pedir reseña después de la cita',
+    descripcion: 'Tres horas después de cada cita le pide al cliente que califique la atención; una calificación baja le crea una tarea al equipo.',
+    crear: ({ canalId }) => ({
+      nombre: 'Pedir reseña después de la cita',
+      disparador: 'CITA_AGENDADA',
+      filtro: { calendarioId: '' },
+      unaVezPorContacto: false,
+      pasos: [
+        { tipo: 'ESPERAR_CITA', cantidad: 3, unidad: 'HORAS', momento: 'DESPUES' },
+        { tipo: 'PEDIR_RESENA', canalId, texto: '', plantilla: '', idioma: 'es' },
+      ],
+    }),
+  },
 ];

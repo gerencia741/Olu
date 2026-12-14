@@ -34,6 +34,7 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
     { href: '/productos', texto: 'Productos' },
     ...(puede(ctx, 'COBROS') ? [{ href: '/cobros', texto: 'Cotizaciones y cobros' }] : []),
     ...(puede(ctx, 'CONTRATOS') ? [{ href: '/contratos', texto: 'Contratos' }] : []),
+    { href: '/resenas', texto: 'Reseñas' },
     { href: '/reportes', texto: 'Reportes' },
   ];
   if (tieneModulo(ctx, 'SEGUROS')) {

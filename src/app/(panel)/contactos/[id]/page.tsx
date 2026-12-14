@@ -14,11 +14,12 @@ import { haceCuanto } from '@/nucleo/fechas.ts';
 import { AgendarCita } from '../../agenda/AgendarCita.tsx';
 import { ListaCitas } from '../../agenda/ListaCitas.tsx';
 import { ESTADOS_POLIZA } from '@/modulos/seguros/reglas.ts';
-import { dineroExacto } from '@/lib/formato.ts';
+import { dineroExacto, fechaEn } from '@/lib/formato.ts';
 import { volverARecibir } from '../../campanas/acciones.ts';
 import { documentosDeContacto } from '@/lib/datos/cobros.ts';
 import { recurrentesDeContacto } from '@/lib/datos/cobros-recurrentes.ts';
 import { contratosDeContacto } from '@/lib/datos/contratos.ts';
+import { resenasDeContacto } from '@/lib/datos/resenas.ts';
 import { nombreEstadoContrato } from '@/contratos/reglas.ts';
 import { nombreEstado } from '@/cobros/reglas.ts';
 
@@ -27,11 +28,12 @@ export const dynamic = 'force-dynamic';
 export default async function FichaContacto({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await exigirContexto();
-  const [datos, documentos, recurrentes, contratos] = await Promise.all([
+  const [datos, documentos, recurrentes, contratos, resenas] = await Promise.all([
     cargarContacto(ctx, id),
     documentosDeContacto(ctx, id),
     recurrentesDeContacto(ctx, id),
     contratosDeContacto(ctx, id),
+    resenasDeContacto(ctx, id),
   ]);
   if (!datos) notFound();
   const { contacto: c, oportunidades, defs, responsables, actividades, conversaciones, canales, citas, polizas } = datos;
@@ -179,6 +181,22 @@ export default async function FichaContacto({ params }: { params: Promise<{ id: 
               </p>
             </>
           )}
+
+          <h2>Reseñas</h2>
+          {resenas.length > 0 && (
+            <ul className="lista-simple">
+              {resenas.map((r) => (
+                <li key={r.id}>
+                  {r.estrellas ? <strong>{'★'.repeat(r.estrellas)}</strong> : <span className="tenue">Sin respuesta</span>}{' '}
+                  <span className="tenue">pedida el {fechaEn(r.creadoEn, ctx.empresa.zonaHoraria)}</span>
+                  {r.comentario && <div className="tenue">«{r.comentario}»</div>}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="fila-acciones">
+            <Link href={`/resenas/pedir?contacto=${c.id}`}>+ Pedir reseña</Link>
+          </p>
 
           <h2>Conversaciones</h2>
           {(c.bajaCorreoEn || c.bajaWhatsappEn) && (

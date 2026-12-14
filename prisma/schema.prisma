@@ -73,6 +73,8 @@ model Empresa {
   calendariosConectados CalendarioConectado[]
   plantillasContrato    PlantillaContrato[]
   contratos             Contrato[]
+  configResenas         ConfigResenas?
+  solicitudesResena     SolicitudResena[]
   pagos                 Pago[]
   intentosPago          IntentoPago[]
   proveedoresPago       ProveedorPago[]
@@ -136,6 +138,8 @@ model Membresia {
   calendarioConectado CalendarioConectado?
   pagosRegistrados    Pago[]
   contratos           Contrato[]
+  resenasPedidas      SolicitudResena[]    @relation("ResenaPedida")
+  resenasAtendidas    SolicitudResena[]    @relation("ResenaAtendida")
 
   @@unique([empresaId, usuarioId])
   @@index([usuarioId])
@@ -238,6 +242,7 @@ model Contacto {
   documentosCobro   DocumentoCobro[]
   cobrosRecurrentes CobroRecurrente[]
   contratos         Contrato[]
+  solicitudesResena SolicitudResena[]
 
   @@index([empresaId, propietarioId])
   @@index([importacionId])
@@ -1360,5 +1365,59 @@ model Contrato {
 
   @@unique([empresaId, numero])
   @@index([empresaId, estado])
+  @@index([empresaId, contactoId])
+}
+
+/// Cómo pide reseñas la empresa (src/resenas/reglas.ts).
+model ConfigResenas {
+  id        String  @id @default(cuid())
+  empresaId String  @unique
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  /// Dónde se publica la reseña: el enlace «escribir una reseña» de su perfil de Google.
+  enlaceGoogle String @default("")
+  /// Desde cuántas estrellas se invita primero a publicar en Google; por debajo, se pide contar qué pasó.
+  umbral       Int    @default(4)
+  /// No se le vuelve a pedir a un contacto antes de estos días.
+  diasEntre    Int    @default(90)
+  /// Mensaje con {{nombre}}, {{empresa}} y {{enlace_resena}}.
+  mensaje      String @default("")
+
+  actualizadoEn DateTime @updatedAt
+}
+
+/// Un pedido de reseña a un contacto y lo que contestó en /resena/<token>.
+model SolicitudResena {
+  id         String   @id @default(cuid())
+  empresaId  String
+  empresa    Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contactoId String
+  contacto   Contacto @relation(fields: [contactoId], references: [id], onDelete: Cascade)
+
+  token  String  @unique
+  /// MANUAL | AUTOMATIZACION
+  origen String  @default("MANUAL")
+  /// Por dónde se mandó (nombre del canal), o null si se copió el enlace.
+  canal  String?
+
+  pedidaPorId String?
+  pedidaPor   Membresia? @relation("ResenaPedida", fields: [pedidaPorId], references: [id], onDelete: SetNull)
+
+  vistaEn      DateTime?
+  /// 1 a 5.
+  estrellas    Int?
+  comentario   String?
+  respondidaEn DateTime?
+  /// Tocó el botón para publicar en Google.
+  googleEn     DateTime?
+
+  /// Una calificación baja que el equipo ya atendió.
+  atendidaEn    DateTime?
+  atendidaPorId String?
+  atendidaPor   Membresia? @relation("ResenaAtendida", fields: [atendidaPorId], references: [id], onDelete: SetNull)
+
+  creadoEn DateTime @default(now())
+
+  @@index([empresaId, creadoEn])
   @@index([empresaId, contactoId])
 }

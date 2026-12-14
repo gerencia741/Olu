@@ -197,6 +197,21 @@ En desarrollo arranca con `CALENDARIO_SIMULADO=1` (no habla con Google ni con Mi
 | 9ct.10 | En uno *Por firmar*, *Anular* | Pide confirmación; el enlace dice que se anuló |
 | 9ct.11 | Desde una cotización enviada, *Hacer contrato* | El contrato sale con el total y el detalle de la cotización |
 
+## 9c-quater. Reseñas
+
+| # | Haz esto | Debería pasar |
+|---|---|---|
+| 9cq.1 | Reseñas → *Configuración*; pon `g.page/r/x` en el enlace y guarda | No deja: pide el enlace completo con https o el Place ID |
+| 9cq.2 | Pon el enlace de reseñas de tu perfil de Google y guarda | Dice *Guardado.*; en Reseñas desaparece el aviso de que falta |
+| 9cq.3 | Ficha de un contacto → *+ Pedir reseña*; elige *Solo crear el enlace* | Muestra el enlace; en la ficha aparece *Sin respuesta* |
+| 9cq.4 | Vuelve a *Pedir reseña* al mismo contacto sin marcar nada | No deja: dice en cuántos días se puede; con *Pedir igual* sí |
+| 9cq.5 | Abre el enlace en incógnito y toca 2 estrellas | Pregunta qué pasó y muestra, más pequeño, el enlace a Google |
+| 9cq.6 | Escribe qué pasó y envía | Dice que el equipo se comunicará; en Tareas aparece *Atender a…* para hoy, asignada al responsable |
+| 9cq.7 | En Reseñas → *Por atender*, *Marcar atendida* | Pasa a *Atendida por* tu nombre y el contador baja |
+| 9cq.8 | Con otro enlace, toca 5 estrellas y *Publicar mi reseña en Google* | Abre tu perfil de Google; en Reseñas sube *Fueron a Google* |
+| 9cq.9 | Crea la automatización desde la receta *Pedir reseña después de la cita* y agenda una cita con un canal de prueba | Tres horas después de la cita el contacto recibe el mensaje con su enlace |
+| 9cq.10 | Automatización *Un cliente califica su experiencia* de 1 a 3 estrellas que cree una tarea al gerente; califica con 1 | Se crea la tarea; con 5 estrellas no |
+
 ## 9d. Asistente de IA
 
 Necesita `ANTHROPIC_API_KEY` en el servidor (o `IA_SIMULADA=1` en desarrollo) y un plan con automatizaciones.
@@ -268,7 +283,7 @@ consola de plataforma y cobro por suscripción. Falta:
 - Contratos con varios firmantes y firma de la empresa en el mismo documento (hoy firma solo el cliente).
 
 **Marketing**
-- Reseñas: pedir reseñas de Google y responderlas.
+- Reseñas: leer y responder desde olú las reseñas publicadas en Google (requiere la API de Business Profile); hoy olú las pide y sigue las calificaciones.
 - Planificador de redes sociales.
 
 **Otros**

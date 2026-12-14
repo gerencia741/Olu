@@ -1,4 +1,5 @@
 import 'server-only';
+import { pedirResenaAutomatica } from './resenas.ts';
 import { z } from 'zod';
 import { comoEmpresa, comoSistema, type Tx } from '../db.ts';
 import { enEmpresa, puede, tieneAutomatizaciones, type Contexto } from '../contexto.ts';
@@ -437,6 +438,11 @@ async function correrPaso(
     return r.ok ? { tipo: 'ok', detalle: `${r.detalle} ${new URL(p.url).host}` } : { tipo: 'error', detalle: r.detalle };
   }
 
+  if (p.tipo === 'PEDIR_RESENA') {
+    const r = await pedirResenaAutomatica(empresaId, e.contactoId, p);
+    return r.ok ? { tipo: 'ok', detalle: r.detalle } : { tipo: 'error', detalle: r.detalle };
+  }
+
   if (p.tipo === 'ENVIAR_MENSAJE') {
     const previo = await comoEmpresa(empresaId, async (tx) => {
       const d = await datosContacto(tx, empresaId, e.contactoId, e.citaId);
@@ -751,7 +757,7 @@ async function referenciasValidas(tx: Tx, filtro: Record<string, unknown>, pasos
     if (def.tipo !== 'FECHA') return 'El campo elegido no es de tipo fecha.';
   }
   recorrer(pasos, (p) => {
-    if (p.tipo === 'ENVIAR_MENSAJE') canales.add(p.canalId);
+    if (p.tipo === 'ENVIAR_MENSAJE' || p.tipo === 'PEDIR_RESENA') canales.add(p.canalId);
     if (p.tipo === 'ENVIAR_MENSAJE' && p.plantillaCorreoId) disenos.add(p.plantillaCorreoId);
     if (p.tipo === 'MOVER_OPORTUNIDAD' || p.tipo === 'CREAR_OPORTUNIDAD') etapas.add(p.etapaId);
     if (p.tipo === 'CREAR_TAREA' && p.asignarA !== 'RESPONSABLE') personas.add(p.asignarA);
