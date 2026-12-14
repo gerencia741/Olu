@@ -320,6 +320,8 @@ export async function fusionarContactos(ctx: Contexto, principalId: string, otro
     await tx.documentoCobro.updateMany(mover);
     await tx.cobroRecurrente.updateMany(mover);
     await tx.contrato.updateMany(mover);
+    await tx.solicitudResena.updateMany(mover);
+    await tx.respuestaEncuesta.updateMany(mover);
     await tx.ejecucionAutomatizacion.updateMany(mover);
     // Campañas: si el principal ya estaba en la misma, se queda el suyo.
     const yaEn = (await tx.destinatarioCampana.findMany({ where: { contactoId: p.id }, select: { campanaId: true } })).map((d) => d.campanaId);

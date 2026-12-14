@@ -372,6 +372,11 @@ Con `AUTOMATIZACIONES_PROCESO=apagado`, `CORREO_PROCESO=apagado` y
    invitación a Google para todos, tarea al equipo cuando la calificación es
    baja, promedio y reparto en el panel, y disparador *un cliente califica su
    experiencia*.
+20. **Encuestas de varios pasos** ✓: una pregunta por pantalla (opciones,
+   varias opciones, sí/no, escala de 0 a 10, número, texto), saltos según la
+   respuesta, puntaje por opción con resultados y etiquetas por rango,
+   respuestas copiadas a campos del contacto, resumen con NPS y disparador
+   *alguien responde una encuesta* (con rango de puntaje).
 
 ## Contactos: importar, exportar y listas
 
@@ -713,14 +718,15 @@ funciona en producción) con un canal de tipo *Prueba*; la configuración
 
 ## Agenda y captura
 
-En *Captura* (quien puede configurar) se crean formularios, páginas y
-calendarios de reserva. Cada uno tiene una dirección pública con el
+En *Captura* (quien puede configurar) se crean formularios, encuestas,
+páginas y calendarios de reserva. Cada uno tiene una dirección pública con el
 identificador de la empresa:
 
 | Qué | Dirección |
 |---|---|
 | Reserva en línea | `/r/<empresa>/<calendario>` |
 | Formulario | `/f/<empresa>/<formulario>` (`?incrustado=1` para ponerlo en un `<iframe>`) |
+| Encuesta | `/e/<empresa>/<encuesta>` (también con `?incrustado=1`) |
 | Página de captura | `/p/<empresa>/<página>` (solo si está publicada) |
 
 - Quien llena un formulario o reserva se busca en el CRM por correo o
@@ -741,6 +747,36 @@ identificador de la empresa:
   HTML.
 - Los campos confidenciales que pide un formulario se guardan como cualquier
   otro; en las respuestas solo los ve quien puede ver datos sensibles.
+
+### Encuestas
+
+Una encuesta muestra **una pregunta por pantalla**, con barra de avance y
+botón para volver. Cada pregunta es de un tipo (una opción, varias, sí/no,
+escala de 0 a 10, número, texto corto o largo) y puede ser opcional.
+
+- **Saltos**: en las preguntas de una opción y de sí/no, cada opción puede
+  seguir con la próxima, saltar a una pregunta más adelante o terminar. Solo
+  hacia adelante, así nunca hay vueltas. Lo que la persona respondió en una
+  rama que después abandonó no se guarda: el servidor vuelve a recorrer el
+  camino y descarta lo demás.
+- **Puntaje y resultados**: cada opción suma (o resta) puntos. El editor
+  calcula el puntaje mínimo y máximo posibles siguiendo los saltos. Los
+  resultados son rangos de puntaje con un título, el texto que ve la persona
+  al terminar y una etiqueta para el contacto (por ejemplo
+  *prospecto-caliente*).
+- **Contacto**: si la encuesta pide los datos (lo normal), al final se piden
+  el nombre y el correo o teléfono, y se crea o completa el contacto como en
+  los formularios. Cada respuesta puede copiarse a un campo propio del
+  contacto (se valida con las reglas de ese campo y, si no encaja, se omite).
+  Sin datos, las respuestas quedan anónimas: no hay contacto ni
+  automatizaciones.
+- **Resultados**: cuántos respondieron, el puntaje promedio, cuántos cayeron
+  en cada resultado, el reparto de cada opción, el promedio y el NPS de las
+  escalas, los últimos textos y las últimas respuestas completas.
+- **Automatizaciones**: el disparador *Alguien responde una encuesta* se
+  filtra por encuesta y por rango de puntaje.
+- La página pública no recibe los puntos ni a qué campo va cada respuesta.
+  Tiene el mismo antispam que los formularios.
 
 ### Agenda con Google Calendar y Outlook
 

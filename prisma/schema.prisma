@@ -75,6 +75,8 @@ model Empresa {
   contratos             Contrato[]
   configResenas         ConfigResenas?
   solicitudesResena     SolicitudResena[]
+  encuestas             Encuesta[]
+  respuestasEncuesta    RespuestaEncuesta[]
   pagos                 Pago[]
   intentosPago          IntentoPago[]
   proveedoresPago       ProveedorPago[]
@@ -140,6 +142,7 @@ model Membresia {
   contratos           Contrato[]
   resenasPedidas      SolicitudResena[]    @relation("ResenaPedida")
   resenasAtendidas    SolicitudResena[]    @relation("ResenaAtendida")
+  encuestas           Encuesta[]
 
   @@unique([empresaId, usuarioId])
   @@index([usuarioId])
@@ -231,18 +234,19 @@ model Contacto {
   importacionId String?
   importacion   Importacion? @relation(fields: [importacionId], references: [id], onDelete: SetNull)
 
-  oportunidades     Oportunidad[]
-  actividades       Actividad[]
-  conversaciones    Conversacion[]
-  ejecuciones       EjecucionAutomatizacion[]
-  citas             Cita[]
-  envios            EnvioFormulario[]
-  polizas           Poliza[]
-  campanas          DestinatarioCampana[]
-  documentosCobro   DocumentoCobro[]
-  cobrosRecurrentes CobroRecurrente[]
-  contratos         Contrato[]
-  solicitudesResena SolicitudResena[]
+  oportunidades      Oportunidad[]
+  actividades        Actividad[]
+  conversaciones     Conversacion[]
+  ejecuciones        EjecucionAutomatizacion[]
+  citas              Cita[]
+  envios             EnvioFormulario[]
+  polizas            Poliza[]
+  campanas           DestinatarioCampana[]
+  documentosCobro    DocumentoCobro[]
+  cobrosRecurrentes  CobroRecurrente[]
+  contratos          Contrato[]
+  solicitudesResena  SolicitudResena[]
+  respuestasEncuesta RespuestaEncuesta[]
 
   @@index([empresaId, propietarioId])
   @@index([importacionId])
@@ -1419,5 +1423,51 @@ model SolicitudResena {
   creadoEn DateTime @default(now())
 
   @@index([empresaId, creadoEn])
+  @@index([empresaId, contactoId])
+}
+
+/// Encuesta o cuestionario de varios pasos (/e/<empresa>/<slug>).
+model Encuesta {
+  id            String     @id @default(cuid())
+  empresaId     String
+  empresa       Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  nombre        String
+  slug          String
+  titulo        String
+  descripcion   String?
+  /// Preguntas (ver src/encuestas/reglas.ts): una por paso, con saltos y puntos.
+  preguntas     Json       @default("[]")
+  /// Resultados por rango de puntaje.
+  resultados    Json       @default("[]")
+  /// Al final pide nombre y correo o teléfono (crea o completa el contacto).
+  pedirDatos    Boolean    @default(true)
+  gracias       String     @default("¡Gracias por responder!")
+  responsableId String?
+  responsable   Membresia? @relation(fields: [responsableId], references: [id], onDelete: SetNull)
+  etiquetas     String[]
+  activo        Boolean    @default(true)
+  creadoEn      DateTime   @default(now())
+
+  respuestas RespuestaEncuesta[]
+
+  @@unique([empresaId, slug])
+}
+
+model RespuestaEncuesta {
+  id         String    @id @default(cuid())
+  empresaId  String
+  empresa    Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  encuestaId String
+  encuesta   Encuesta  @relation(fields: [encuestaId], references: [id], onDelete: Cascade)
+  contactoId String?
+  contacto   Contacto? @relation(fields: [contactoId], references: [id], onDelete: SetNull)
+  /// Respuestas por id de pregunta.
+  respuestas Json
+  puntaje    Int       @default(0)
+  /// Título del resultado que le tocó.
+  resultado  String?
+  creadoEn   DateTime  @default(now())
+
+  @@index([empresaId, encuestaId, creadoEn])
   @@index([empresaId, contactoId])
 }

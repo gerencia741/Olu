@@ -23,6 +23,7 @@ export const DISPARADORES = {
   COBRO_VENCIDO: 'Un cobro vence sin pagarse',
   CONTRATO_FIRMADO: 'Un cliente firma un contrato',
   RESENA_RECIBIDA: 'Un cliente califica su experiencia (reseña)',
+  ENCUESTA_RESPONDIDA: 'Alguien responde una encuesta',
 } as const;
 export type Disparador = keyof typeof DISPARADORES;
 
@@ -70,6 +71,14 @@ export const FILTROS = {
   IA_PASA_A_PERSONA: z.object({}),
   COBRO_VENCIDO: z.object({}),
   CONTRATO_FIRMADO: z.object({}),
+  /** Encuesta (vacío = cualquiera) y, si se pone, rango de puntaje. */
+  ENCUESTA_RESPONDIDA: z
+    .object({
+      encuestaId: z.string().max(40).optional().default(''),
+      desde: z.number().int().nullable().optional().default(null),
+      hasta: z.number().int().nullable().optional().default(null),
+    })
+    .refine((f) => f.desde === null || f.hasta === null || f.desde <= f.hasta, 'El rango de puntaje está al revés'),
   /** Solo calificaciones entre estas estrellas (1 a 5). */
   RESENA_RECIBIDA: z
     .object({ desde: z.number().int().min(1).max(5).default(1), hasta: z.number().int().min(1).max(5).default(5) })
@@ -476,6 +485,7 @@ export type Evento =
   | { tipo: 'COBRO_VENCIDO'; contactoId: string; documentoId: string; oportunidadId?: string }
   | { tipo: 'CONTRATO_FIRMADO'; contactoId: string; contratoId: string; oportunidadId?: string }
   | { tipo: 'RESENA_RECIBIDA'; contactoId: string; solicitudId: string; estrellas: number }
+  | { tipo: 'ENCUESTA_RESPONDIDA'; contactoId: string; encuestaId: string; puntaje: number }
   /** Por tiempo: ya vienen calculados para una automatización y una ocurrencia (clave). */
   | { tipo: DisparadorDeTiempo; contactoId: string; automatizacionId: string; clave: string; oportunidadId?: string };
 
@@ -527,6 +537,12 @@ export function coincide(disparador: string, filtroGuardado: unknown, e: Evento,
     case 'PAGO_RECIBIDO': {
       const f = FILTROS.PAGO_RECIBIDO.safeParse(filtroGuardado ?? {});
       return f.success && (!f.data.soloCompleto || e.completo);
+    }
+    case 'ENCUESTA_RESPONDIDA': {
+      const f = FILTROS.ENCUESTA_RESPONDIDA.safeParse(filtroGuardado ?? {});
+      if (!f.success) return false;
+      const { encuestaId, desde, hasta } = f.data;
+      return (!encuestaId || encuestaId === e.encuestaId) && (desde === null || e.puntaje >= desde) && (hasta === null || e.puntaje <= hasta);
     }
     case 'RESENA_RECIBIDA': {
       const f = FILTROS.RESENA_RECIBIDA.safeParse(filtroGuardado ?? {});

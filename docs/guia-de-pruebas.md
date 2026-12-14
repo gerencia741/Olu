@@ -99,6 +99,12 @@ Estas direcciones son públicas: ábrelas en una ventana de incógnito.
 | 7.3 | <http://localhost:3000/r/financial-freedom/asesoria-inicial> y reserva | Solo ofrece horas libres; la cita aparece en la Agenda del asesor |
 | 7.4 | <http://localhost:3000/p/financial-freedom/seguro-de-vida> | La página con su formulario |
 | 7.5 | Captura → crea tu propio formulario y copia el código para incrustarlo | Te da el enlace y el `<iframe>` |
+| 7.6 | Captura → Encuestas → *Nueva encuesta*; ponle nombre y crea el ejemplo | Queda con 4 preguntas y su enlace `/e/…` |
+| 7.7 | En el editor, haz que la opción 1 de la pregunta 2 salte a la pregunta 1 | No hay cómo: solo ofrece preguntas más adelante o terminar |
+| 7.8 | Abre el enlace y responde *Este mes* y *Más de $5.000*, salta las demás y deja tus datos | Muestra *¡Estás listo!*; el contacto se crea con la etiqueta *prospecto-caliente* y las respuestas en su historial |
+| 7.9 | Vuelve a responder con *Solo estoy averiguando* y el mismo correo | No pregunta el presupuesto; muestra *Gracias por contarnos* y no se crea otro contacto |
+| 7.10 | *Ver resultados* | 2 respuestas, puntaje promedio, reparto por opción, promedio y NPS de la escala |
+| 7.11 | Automatización *Alguien responde una encuesta* desde 40 puntos que deje una nota; responde con 45 y con 0 | Solo la de 45 deja la nota |
 
 ## 7b. Agenda con Google Calendar y Outlook
 
@@ -276,7 +282,6 @@ consola de plataforma y cobro por suscripción. Falta:
 - Sitios y embudos de venta con arrastrar y soltar (hoy las páginas son una plantilla simple).
 - Correos con diseño: falta subir imágenes al propio olú (hoy van por dirección https) y bloques en columnas.
 - Automatizaciones en un lienzo visual de arrastrar (hoy las ramas si / si no se arman como lista anidada).
-- Encuestas y cuestionarios de varios pasos.
 
 **Ventas y cobros a clientes**
 - Facturación electrónica (SRI u otros): olú no emite facturas tributarias, a propósito.

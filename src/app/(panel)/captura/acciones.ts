@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { exigirContexto } from '@/lib/contexto.ts';
 import { eliminarCalendario, guardarCalendario } from '@/lib/datos/agenda.ts';
 import { eliminarFormulario, eliminarPagina, guardarFormulario, guardarPagina, publicarPagina } from '@/lib/datos/captura.ts';
+import { eliminarEncuesta, guardarEncuesta } from '@/lib/datos/encuestas.ts';
 import type { Estado } from '@/componentes/Formulario.tsx';
 
 type Guardar = (ctx: Awaited<ReturnType<typeof exigirContexto>>, id: string | null, datos: FormData) => Promise<Estado & { id?: string }>;
@@ -44,4 +45,13 @@ export async function borrarPag(id: string): Promise<void> {
   await eliminarPagina(await exigirContexto(), id);
   revalidatePath('/captura', 'layout');
   redirect('/captura/paginas');
+}
+
+export async function guardarEnc(id: string | null, _p: Estado, datos: FormData) {
+  return guardarY('/captura/encuestas', guardarEncuesta, id, datos);
+}
+export async function borrarEnc(id: string): Promise<void> {
+  await eliminarEncuesta(await exigirContexto(), id);
+  revalidatePath('/captura', 'layout');
+  redirect('/captura/encuestas');
 }

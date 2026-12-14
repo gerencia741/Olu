@@ -23,6 +23,7 @@ interface Opciones {
   etapas: { id: string; nombre: string }[];
   personas: { id: string; nombre: string }[];
   formularios: { id: string; nombre: string }[];
+  encuestas: { id: string; nombre: string }[];
   calendarios: { id: string; nombre: string }[];
   productosSeguro: { id: string; nombre: string }[];
   camposContacto: { clave: string; etiqueta: string; tipo: string; opciones: string[] }[];
@@ -80,6 +81,7 @@ function filtroInicial(d: Disparador, o: Opciones): Record<string, unknown> {
   if (d === 'ETIQUETA_AGREGADA') return { etiqueta: '' };
   if (d === 'PAGO_RECIBIDO') return { soloCompleto: true };
   if (d === 'RESENA_RECIBIDA') return { desde: 1, hasta: 5 };
+  if (d === 'ENCUESTA_RESPONDIDA') return { encuestaId: '', desde: null, hasta: null };
   return {};
 }
 
@@ -220,6 +222,32 @@ export function Editor({ inicial, opciones, accion }: { inicial: Definicion; opc
         )}
         {d.disparador === 'IA_PASA_A_PERSONA' && (
           <span className="ayuda">Cuando el asistente de IA deja una conversación para el equipo (el cliente pidió una persona, se quejó, quiere comprar…). Útil para crear una tarea o avisar al responsable.</span>
+        )}
+        {d.disparador === 'ENCUESTA_RESPONDIDA' && (
+          <>
+            <div className="campo">
+              <label htmlFor="a-encuesta">Encuesta</label>
+              <select id="a-encuesta" value={String(f.encuestaId ?? '')} onChange={(e) => cambiarFiltro({ encuestaId: e.target.value })}>
+                <option value="">Cualquier encuesta</option>
+                {opciones.encuestas.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="pareja">
+              <div className="campo">
+                <label htmlFor="a-pdesde">Puntaje desde</label>
+                <input id="a-pdesde" type="number" value={f.desde === null || f.desde === undefined ? '' : Number(f.desde)} onChange={(e) => cambiarFiltro({ desde: e.target.value === '' ? null : Math.trunc(Number(e.target.value)) })} placeholder="sin mínimo" />
+              </div>
+              <div className="campo">
+                <label htmlFor="a-phasta">Puntaje hasta</label>
+                <input id="a-phasta" type="number" value={f.hasta === null || f.hasta === undefined ? '' : Number(f.hasta)} onChange={(e) => cambiarFiltro({ hasta: e.target.value === '' ? null : Math.trunc(Number(e.target.value)) })} placeholder="sin máximo" />
+              </div>
+            </div>
+            <span className="ayuda">Solo corre si la encuesta pide los datos de la persona (así hay un contacto). Por ejemplo, desde 40 para avisar de un prospecto caliente.</span>
+          </>
         )}
         {d.disparador === 'RESENA_RECIBIDA' && (
           <>

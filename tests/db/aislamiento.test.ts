@@ -266,6 +266,20 @@ test('los contratos y sus plantillas (con la firma) no cruzan de empresa', async
   });
 });
 
+test('las encuestas y sus respuestas no cruzan de empresa', async () => {
+  const deB = await comoEmpresa(B.empresaId, async (tx) => {
+    const encuesta = await tx.encuesta.create({ data: { empresaId: B.empresaId, nombre: 'Encuesta B', slug: `enc-${sufijo}`, titulo: 'B' } });
+    const respuesta = await tx.respuestaEncuesta.create({ data: { empresaId: B.empresaId, encuestaId: encuesta.id, contactoId: B.contactoId, respuestas: { p1: 'Sí' }, puntaje: 7 } });
+    return { encuesta, respuesta };
+  });
+  assert.equal(await conEmpresa(A, (tx) => tx.encuesta.count({ where: { id: deB.encuesta.id } })), 0);
+  assert.equal(await conEmpresa(A, (tx) => tx.respuestaEncuesta.count({ where: { id: deB.respuesta.id } })), 0);
+  const cambiadas = await conEmpresa(A, (tx) => tx.encuesta.updateMany({ where: { id: deB.encuesta.id }, data: { activo: false } }));
+  assert.equal(cambiadas.count, 0);
+  await assert.rejects(conEmpresa(A, (tx) => tx.respuestaEncuesta.create({ data: { empresaId: B.empresaId, encuestaId: deB.encuesta.id, respuestas: {} } })));
+  await comoEmpresa(B.empresaId, (tx) => tx.encuesta.delete({ where: { id: deB.encuesta.id } }));
+});
+
 test('las reseñas y su configuración no cruzan de empresa', async () => {
   const deB = await comoEmpresa(B.empresaId, async (tx) => {
     const config = await tx.configResenas.create({ data: { empresaId: B.empresaId, enlaceGoogle: 'https://g.page/r/b/review' } });

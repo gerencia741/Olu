@@ -653,7 +653,7 @@ export async function secretoWebhook(empresaId: string): Promise<string> {
 /** Lo que el editor necesita para los selectores. */
 export async function opcionesEditor(ctx: Contexto) {
   return enEmpresa(ctx, async (tx) => {
-    const [canales, etapas, personas, formularios, calendarios] = await Promise.all([
+    const [canales, etapas, personas, formularios, calendarios, encuestas] = await Promise.all([
       tx.canal.findMany({ where: { activo: true }, select: { id: true, nombre: true, tipo: true }, orderBy: { creadoEn: 'asc' } }),
       tx.etapa.findMany({
         select: { id: true, nombre: true, tipo: true, embudo: { select: { nombre: true } } },
@@ -666,6 +666,7 @@ export async function opcionesEditor(ctx: Contexto) {
       }),
       tx.formulario.findMany({ select: { id: true, nombre: true }, orderBy: { nombre: 'asc' } }),
       tx.calendario.findMany({ select: { id: true, nombre: true }, orderBy: { nombre: 'asc' } }),
+      tx.encuesta.findMany({ select: { id: true, nombre: true }, orderBy: { nombre: 'asc' } }),
     ]);
     const camposContacto = (await definiciones(tx, 'CONTACTO')).map((d) => ({ clave: d.clave, etiqueta: d.etiqueta, tipo: d.tipo, opciones: d.opciones }));
     const productosSeguro = ctx.empresa.modulos.includes('SEGUROS')
@@ -675,6 +676,7 @@ export async function opcionesEditor(ctx: Contexto) {
       canales,
       formularios,
       calendarios,
+      encuestas,
       productosSeguro,
       camposContacto,
       plantillasCorreo: await opcionesPlantillasCorreo(tx),
@@ -739,6 +741,9 @@ async function referenciasValidas(tx: Tx, filtro: Record<string, unknown>, pasos
   const personas = new Set<string>();
   if (typeof filtro.canalId === 'string' && filtro.canalId) canales.add(filtro.canalId);
   if (typeof filtro.etapaId === 'string' && filtro.etapaId) etapas.add(filtro.etapaId);
+  if (typeof filtro.encuestaId === 'string' && filtro.encuestaId) {
+    if (!(await tx.encuesta.count({ where: { id: filtro.encuestaId } }))) return 'La encuesta elegida no existe.';
+  }
   if (typeof filtro.formularioId === 'string' && filtro.formularioId) {
     if (!(await tx.formulario.count({ where: { id: filtro.formularioId } }))) return 'El formulario elegido no existe.';
   }
