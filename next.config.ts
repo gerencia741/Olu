@@ -21,9 +21,9 @@ const config: NextConfig = {
       },
       {
         // Nadie puede meter el CRM en un iframe (clickjacking). Los formularios,
-        // reservas y páginas públicas (/f, /r, /p) sí, porque se incrustan en
+        // reservas, encuestas y páginas públicas (/f, /r, /e, /p) sí, porque se incrustan en
         // la web de cada empresa.
-        source: '/((?!f/|r/|p/).*)',
+        source: '/((?!f/|r/|e/|p/).*)',
         headers: [
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },

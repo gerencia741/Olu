@@ -145,6 +145,8 @@ npm run test:db   # aislamiento entre empresas (necesita db:servidor)
 
 ## Poner en la nube
 
+Paso a paso para Railway, la opción elegida: [docs/despliegue-railway.md](docs/despliegue-railway.md).
+
 olú es una aplicación Node normal (`npm run build` y `npm start`) más una base
 Postgres. Lo más simple es un hosting que deje **un proceso siempre
 encendido** (Railway, Render, Fly.io o un servidor propio): así las
@@ -268,7 +270,7 @@ Con `AUTOMATIZACIONES_PROCESO=apagado`, `CORREO_PROCESO=apagado` y
 - Revisión de variables al arrancar (arriba).
 - Cabeceras de seguridad: HSTS, `nosniff`, `Referrer-Policy`,
   `Permissions-Policy` y prohibido meter el CRM en un iframe; los
-  formularios, reservas y páginas públicas (`/f`, `/r`, `/p`) sí se pueden
+  formularios, reservas, encuestas y páginas públicas (`/f`, `/r`, `/e`, `/p`) sí se pueden
   incrustar.
 - Freno de intentos de login (8 por correo y 30 por IP cada 15 minutos).
 - Recuperar contraseña con enlaces de un solo uso (vencen en una hora, en la
