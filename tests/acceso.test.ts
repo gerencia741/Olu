@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hashToken, nuevoToken, pareceToken, revisarClave, sesionAnteriorAlCambio, tokenVigente } from '../src/nucleo/tokens.ts';
 import { revisarEntorno } from '../src/nucleo/entorno.ts';
+import { leerRemitente } from '../src/nucleo/remitente.ts';
 
 test('los enlaces de un solo uso: largos, al azar, y en la base solo su hash', () => {
   const ahora = Date.parse('2026-12-10T12:00:00Z');
@@ -68,4 +69,17 @@ test('al entorno de producción incompleto no se le deja arrancar', () => {
   assert.match(revisarEntorno({ ...base, AUTOMATIZACIONES_PROCESO: 'apagado' }, true).errores.join(' '), /CRON_SECRET/);
   // En desarrollo, sin correo ni URL pública solo hay avisos.
   assert.deepEqual(revisarEntorno({ ...base, URL_PUBLICA: undefined, CORREO_SMTP_HOST: undefined }, false).errores, []);
+});
+
+test('el correo del sistema puede salir por la API de Brevo en vez de SMTP', () => {
+  const r = revisarEntorno({ ...base, CORREO_SMTP_HOST: undefined, CORREO_BREVO_API_KEY: 'xkeysib-prueba' }, true);
+  assert.deepEqual(r.errores, []);
+  assert.match(revisarEntorno({ ...base, CORREO_SMTP_HOST: undefined, CORREO_REMITENTE: undefined, CORREO_BREVO_API_KEY: 'x' }, true).errores.join(' '), /correo del sistema/);
+});
+
+test('el remitente se separa en nombre y correo', () => {
+  assert.deepEqual(leerRemitente('olú <hola@x.com>'), { nombre: 'olú', email: 'hola@x.com' });
+  assert.deepEqual(leerRemitente('"Financial Freedom" <a@b.ec>'), { nombre: 'Financial Freedom', email: 'a@b.ec' });
+  assert.deepEqual(leerRemitente('<a@b.ec>'), { email: 'a@b.ec' });
+  assert.deepEqual(leerRemitente(' a@b.ec '), { email: 'a@b.ec' });
 });

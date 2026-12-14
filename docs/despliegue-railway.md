@@ -68,12 +68,22 @@ dice en el registro): así nunca queda sin poder recuperar contraseñas.
 
 Mientras no haya dominio propio, sirve un servicio transaccional que deje
 verificar un solo remitente, por ejemplo Brevo (plan gratis, 300 correos al
-día): *SMTP & API* → crea una clave SMTP y verifica el correo remitente.
+día). Verifica el correo remitente en *Remitentes*.
 
-- `CORREO_SMTP_HOST`: `smtp-relay.brevo.com`
-- `CORREO_SMTP_PUERTO`: `587`
-- `CORREO_SMTP_USUARIO` y `CORREO_SMTP_CLAVE`: los que da Brevo
+**Railway bloquea las conexiones SMTP salientes fuera del plan Pro** (el
+envío termina en `Connection timeout`). En Hobby usa la API de Brevo, que va
+por HTTPS: *SMTP y API* → *Claves API* → crea una clave.
+
+- `CORREO_BREVO_API_KEY`: la clave API de Brevo
 - `CORREO_REMITENTE`: `olú <el-correo-verificado>`
+
+Con plan Pro (o en otro hosting) también sirve SMTP: `CORREO_SMTP_HOST`
+(`smtp-relay.brevo.com`), `CORREO_SMTP_PUERTO` (`587`),
+`CORREO_SMTP_USUARIO` y `CORREO_SMTP_CLAVE`. Si están la clave API y SMTP,
+se usa la API.
+
+El mismo bloqueo afecta a los correos que cada empresa manda a sus clientes
+por su propio buzón SMTP: en Railway Hobby no salen.
 
 Sin dominio propio (y sus registros SPF y DKIM) algunos correos pueden caer
 en spam. Cuando haya dominio, se verifica en el servicio y se cambia el

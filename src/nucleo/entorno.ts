@@ -44,9 +44,9 @@ export function revisarEntorno(env: Entorno, produccion: boolean): RevisionEntor
   }
   if (produccion && env.CALENDARIO_SIMULADO === '1') avisos.push('CALENDARIO_SIMULADO no hace nada en producción.');
 
-  if (!hay('CORREO_SMTP_HOST') || !hay('CORREO_REMITENTE')) {
+  if ((!hay('CORREO_SMTP_HOST') && !hay('CORREO_BREVO_API_KEY')) || !hay('CORREO_REMITENTE')) {
     (produccion ? errores : avisos).push(
-      'Sin correo del sistema (CORREO_SMTP_HOST y CORREO_REMITENTE): no salen los enlaces de recuperar contraseña ni de confirmar correo.',
+      'Sin correo del sistema (CORREO_BREVO_API_KEY o CORREO_SMTP_HOST, y CORREO_REMITENTE): no salen los enlaces de recuperar contraseña ni de confirmar correo.',
     );
   }
 

@@ -191,7 +191,7 @@ demostración con una clave conocida.
 | `SESSION_SECRET` | 32+ caracteres al azar. Cambiarla cierra todas las sesiones. |
 | `CIFRADO_SECRET` | 32 bytes en base64. **Guárdala aparte**: si se pierde, hay que volver a escribir las credenciales de todos los canales. |
 | `URL_PUBLICA` | `https://crm.tudominio.com` |
-| `CORREO_SMTP_HOST`, `CORREO_SMTP_PUERTO`, `CORREO_SMTP_USUARIO`, `CORREO_SMTP_CLAVE`, `CORREO_REMITENTE` | correo del sistema (paso 4) |
+| `CORREO_BREVO_API_KEY` o `CORREO_SMTP_HOST`, `CORREO_SMTP_PUERTO`, `CORREO_SMTP_USUARIO`, `CORREO_SMTP_CLAVE`; y `CORREO_REMITENTE` | correo del sistema (paso 4) |
 | `ADMIN_PLATAFORMA` | tu correo (y el de quien más administre olú) |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | cuando conectes Stripe (*Venta y cobro*) |
 | `CRON_SECRET` | solo si apagas los procesos internos (paso 6) |
@@ -217,6 +217,8 @@ Para generar los secretos:
   abre con https.
 - El correo del sistema (recuperar contraseña, confirmar correo) sale por
   SMTP de un servicio transaccional: Amazon SES, Postmark, Resend, Brevo…
+  o por la API de Brevo (`CORREO_BREVO_API_KEY`), que va por HTTPS y sirve
+  donde el hosting bloquea SMTP (Railway, fuera del plan Pro).
   Verifica el dominio en ese servicio y agrega sus registros **SPF y DKIM**
   (y una política DMARC) en tu DNS; sin eso, los correos caen en spam.
 
