@@ -218,6 +218,9 @@ export function Editor({ inicial, opciones, accion }: { inicial: Definicion; opc
         {d.disparador === 'IA_PASA_A_PERSONA' && (
           <span className="ayuda">Cuando el asistente de IA deja una conversación para el equipo (el cliente pidió una persona, se quejó, quiere comprar…). Útil para crear una tarea o avisar al responsable.</span>
         )}
+        {d.disparador === 'CONTRATO_FIRMADO' && (
+          <span className="ayuda">Cuando el cliente firma un contrato en su enlace. Si el contrato está ligado a una oportunidad, los pasos de oportunidad la usan (por ejemplo, moverla a «Ganado»).</span>
+        )}
         {d.disparador === 'COTIZACION_ACEPTADA' && (
           <span className="ayuda">Cuando el cliente toca «Acepto» en el enlace de la cotización. Útil para crear la tarea de seguimiento o mover la oportunidad.</span>
         )}

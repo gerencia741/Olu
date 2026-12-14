@@ -18,6 +18,8 @@ import { dineroExacto } from '@/lib/formato.ts';
 import { volverARecibir } from '../../campanas/acciones.ts';
 import { documentosDeContacto } from '@/lib/datos/cobros.ts';
 import { recurrentesDeContacto } from '@/lib/datos/cobros-recurrentes.ts';
+import { contratosDeContacto } from '@/lib/datos/contratos.ts';
+import { nombreEstadoContrato } from '@/contratos/reglas.ts';
 import { nombreEstado } from '@/cobros/reglas.ts';
 
 export const dynamic = 'force-dynamic';
@@ -25,7 +27,12 @@ export const dynamic = 'force-dynamic';
 export default async function FichaContacto({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await exigirContexto();
-  const [datos, documentos, recurrentes] = await Promise.all([cargarContacto(ctx, id), documentosDeContacto(ctx, id), recurrentesDeContacto(ctx, id)]);
+  const [datos, documentos, recurrentes, contratos] = await Promise.all([
+    cargarContacto(ctx, id),
+    documentosDeContacto(ctx, id),
+    recurrentesDeContacto(ctx, id),
+    contratosDeContacto(ctx, id),
+  ]);
   if (!datos) notFound();
   const { contacto: c, oportunidades, defs, responsables, actividades, conversaciones, canales, citas, polizas } = datos;
   const ahora = new Date();
@@ -152,6 +159,24 @@ export default async function FichaContacto({ params }: { params: Promise<{ id: 
                   ))}
                 </ul>
               )}
+            </>
+          )}
+
+          {contratos && (
+            <>
+              <h2>Contratos</h2>
+              {contratos.length > 0 && (
+                <ul className="lista-simple">
+                  {contratos.map((k) => (
+                    <li key={k.id}>
+                      <Link href={`/contratos/${k.id}`}>{k.numeroVisible}</Link> · {k.titulo} <span className={`estado-doc ${k.estado}`}>{nombreEstadoContrato(k.estado)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="fila-acciones">
+                <Link href={`/contratos/nuevo?contacto=${c.id}`}>+ Contrato</Link>
+              </p>
             </>
           )}
 

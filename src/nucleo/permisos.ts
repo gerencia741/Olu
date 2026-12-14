@@ -14,6 +14,7 @@ export const PERMISOS = {
   IMPORTAR: 'Importar contactos desde un archivo (CSV)',
   EXPORTAR: 'Exportar contactos a un archivo (CSV)',
   COBROS: 'Hacer cotizaciones y cobros a clientes y registrar sus pagos',
+  CONTRATOS: 'Hacer contratos, mandarlos a firmar y editar sus plantillas',
 } as const;
 
 export type Permiso = keyof typeof PERMISOS;

@@ -362,6 +362,11 @@ Con `AUTOMATIZACIONES_PROCESO=apagado`, `CORREO_PROCESO=apagado` y
 17. **Agenda con Google Calendar y Outlook** ✓: cada persona conecta su
    calendario; lo ocupado allá no se ofrece en las reservas en línea y sus
    citas de olú se copian allá (y se mueven o se borran con ellas).
+18. **Contratos con firma** ✓: plantillas con los datos del contacto y de la
+   cotización, enlace para leer y firmar desde el celular (firma dibujada),
+   registro de quién firmó, cuándo, desde qué IP y con qué texto (huella
+   SHA-256), copia en PDF, aviso al autor y disparador *un cliente firma un
+   contrato*.
 
 ## Contactos: importar, exportar y listas
 
@@ -608,6 +613,39 @@ periodos que pasaron en pausa.
 
 El motor corre cada minuto dentro del servidor y también con el cron de
 `/api/automatizaciones`.
+
+## Contratos con firma
+
+En **Contratos** (permiso *Hacer contratos*; al actualizar se les dio a los
+roles que ya hacían cotizaciones y cobros):
+
+- **Plantillas**: el texto base, con formato simple (`# Título`,
+  `## Sección`, `- punto`, `**negrita**`) y variables que se llenan al
+  crear el contrato: datos del contacto (`{{nombre_completo}}`,
+  `{{correo}}`…), sus campos propios (`{{campo.cedula}}`), la oportunidad
+  y la cotización (`{{cotizacion_total}}`, `{{cotizacion_detalle}}`). Los
+  campos sensibles solo se llenan si quien arma el contrato puede verlos.
+- **Contrato**: sale de una plantilla (o en blanco) desde Contratos, la
+  ficha del contacto o una cotización. Es un borrador editable; si quedó una
+  variable sin dato, no deja mandarlo hasta escribirla. Al dejarlo listo, el
+  texto ya no cambia y se guarda su **huella SHA-256**; el plazo de la
+  plantilla corre desde ese momento.
+- **Firma**: el cliente abre `/firmar/<token>` sin cuenta, escribe su
+  nombre, dibuja la firma (o usa su nombre escrito), marca que leyó y
+  acepta, y firma. Se guardan la imagen, la fecha, la IP, el navegador y la
+  huella; antes de firmar se comprueba que el texto no cambió. El mismo
+  enlace queda como su copia (se imprime o se guarda como PDF, con el
+  registro al pie). También puede no firmarlo y decir por qué.
+- **Seguimiento**: si lo abrió y cuántas veces (las visitas con sesión del
+  equipo no cuentan), firmado, rechazado, vencido o anulado; todo queda en
+  la ficha del contacto. A quien lo hizo le llega un correo del sistema al
+  firmarse o rechazarse, y corre el disparador *Un cliente firma un
+  contrato* (con la oportunidad, si está ligada).
+
+Es una **firma electrónica simple**: deja constancia de la aceptación, pero
+no reemplaza una firma electrónica con certificado (en Ecuador, la que
+emite una entidad acreditada) cuando la ley la exige. Cada empresa decide
+para qué la usa.
 
 ## Asistente de IA
 

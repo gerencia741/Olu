@@ -601,3 +601,30 @@ form.en-linea { display: inline-flex; align-items: center; gap: 8px; margin: 0; 
 form.en-linea .fila-acciones { margin: 0; }
 form.en-linea.peligro button { background: #fff; color: #b42318; border-color: #f1c4c0; }
 .recurrente-publico p { margin: 0 0 6px; }
+
+/* Contratos */
+.estado-doc.ENVIADO { background: var(--primario-suave); color: var(--primario); }
+.estado-doc.FIRMADO { background: #e3f5ea; color: #1d7a45; }
+.estado-doc.RECHAZADO { background: #fdecec; color: #b42318; }
+.texto-contrato { font-size: 15px; line-height: 1.6; }
+.texto-contrato h2 { font-size: 20px; text-align: center; margin: 0 0 16px; }
+.texto-contrato h3 { font-size: 15px; margin: 20px 0 6px; }
+.texto-contrato p { margin: 0 0 10px; white-space: pre-wrap; }
+.texto-contrato ul { margin: 0 0 10px; padding-left: 22px; }
+.firmas-contrato { display: flex; justify-content: flex-end; margin-top: 24px; break-inside: avoid; }
+.bloque-firma { width: 280px; text-align: center; }
+.bloque-firma img { display: block; width: 100%; height: auto; max-height: 110px; object-fit: contain; }
+.espacio-firma { height: 80px; }
+.linea-firma { border-top: 1px solid var(--texto); padding-top: 4px; font-weight: 600; }
+.registro-firma { font-size: 12px; color: var(--texto-suave); border-top: 1px dashed var(--borde); padding-top: 10px; display: grid; gap: 2px; break-inside: avoid; }
+.registro-firma code { word-break: break-all; font-size: 11px; }
+.lienzo-firma { display: block; width: 100%; max-width: 600px; aspect-ratio: 3 / 1; background: #fff; border: 1px dashed var(--borde); border-radius: 8px; touch-action: none; cursor: crosshair; }
+.lienzo-firma + .fila-acciones { margin: 8px 0 12px; }
+.rechazo-contrato { margin-top: 16px; border-top: 1px solid var(--borde); padding-top: 12px; }
+.editor-contrato { font-family: ui-monospace, Consolas, monospace; font-size: 13px; line-height: 1.5; }
+.ayuda-contrato { font-size: 13px; color: var(--texto-suave); margin-top: 6px; }
+.ayuda-contrato summary { cursor: pointer; color: var(--primario); }
+.ayuda-contrato ul { margin: 6px 0; padding-left: 20px; }
+.variables-contrato { columns: 2; column-gap: 24px; }
+.agente-firma { font-size: 11px; word-break: break-word; }
+@media (max-width: 640px) { .variables-contrato { columns: 1; } .bloque-firma { width: 100%; } }

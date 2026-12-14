@@ -36,46 +36,48 @@ model Empresa {
   secretoWebhook String?
   creadoEn       DateTime @default(now())
 
-  membresias        Membresia[]
-  roles             Rol[]
-  campos            DefinicionCampo[]
-  companias         Compania[]
-  contactos         Contacto[]
-  productos         Producto[]
-  embudos           Embudo[]
-  etapas            Etapa[]
-  oportunidades     Oportunidad[]
-  lineas            OportunidadProducto[]
-  actividades       Actividad[]
-  auditoria         Auditoria[]
-  canales           Canal[]
-  conversaciones    Conversacion[]
-  mensajes          Mensaje[]
-  automatizaciones  Automatizacion[]
-  ejecuciones       EjecucionAutomatizacion[]
-  calendarios       Calendario[]
-  citas             Cita[]
-  formularios       Formulario[]
-  envios            EnvioFormulario[]
-  paginas           Pagina[]
-  productosSeguro   ProductoSeguro[]
-  polizas           Poliza[]
-  documentosPoliza  DocumentoPoliza[]
-  cobrosComision    CobroComision[]
-  suscripcion       Suscripcion?
-  campanas          Campana[]
-  destinatarios     DestinatarioCampana[]
-  listas            ListaContactos[]
-  importaciones     Importacion[]
-  plantillasCorreo  PlantillaCorreo[]
-  documentosCobro   DocumentoCobro[]
-  cobrosRecurrentes CobroRecurrente[]
+  membresias            Membresia[]
+  roles                 Rol[]
+  campos                DefinicionCampo[]
+  companias             Compania[]
+  contactos             Contacto[]
+  productos             Producto[]
+  embudos               Embudo[]
+  etapas                Etapa[]
+  oportunidades         Oportunidad[]
+  lineas                OportunidadProducto[]
+  actividades           Actividad[]
+  auditoria             Auditoria[]
+  canales               Canal[]
+  conversaciones        Conversacion[]
+  mensajes              Mensaje[]
+  automatizaciones      Automatizacion[]
+  ejecuciones           EjecucionAutomatizacion[]
+  calendarios           Calendario[]
+  citas                 Cita[]
+  formularios           Formulario[]
+  envios                EnvioFormulario[]
+  paginas               Pagina[]
+  productosSeguro       ProductoSeguro[]
+  polizas               Poliza[]
+  documentosPoliza      DocumentoPoliza[]
+  cobrosComision        CobroComision[]
+  suscripcion           Suscripcion?
+  campanas              Campana[]
+  destinatarios         DestinatarioCampana[]
+  listas                ListaContactos[]
+  importaciones         Importacion[]
+  plantillasCorreo      PlantillaCorreo[]
+  documentosCobro       DocumentoCobro[]
+  cobrosRecurrentes     CobroRecurrente[]
   calendariosConectados CalendarioConectado[]
-  pagos             Pago[]
-  intentosPago      IntentoPago[]
-  proveedoresPago   ProveedorPago[]
-  asistenteIA       AsistenteIA?
-  usoIA             UsoIA[]
+  plantillasContrato    PlantillaContrato[]
+  contratos             Contrato[]
+  pagos                 Pago[]
+  intentosPago          IntentoPago[]
+  proveedoresPago       ProveedorPago[]
+  asistenteIA           AsistenteIA?
+  usoIA                 UsoIA[]
 }
 
 /// Persona que inicia sesion. Es global: una misma persona puede pertenecer a
@@ -114,25 +116,26 @@ model Membresia {
   activo   Boolean  @default(true)
   creadoEn DateTime @default(now())
 
-  contactos          Contacto[]
-  oportunidades      Oportunidad[]
-  auditoria          Auditoria[]
-  tareasAsignadas    Actividad[]       @relation("Asignado")
-  actividadesCreadas Actividad[]       @relation("Autor")
-  canalesResponsable Canal[]
-  mensajesEnviados   Mensaje[]
-  citas              Cita[]
-  formularios        Formulario[]
-  polizas            Poliza[]
-  cobrosRegistrados  CobroComision[]
-  campanas           Campana[]
-  listas             ListaContactos[]
-  importaciones      Importacion[]
-  plantillasCorreo   PlantillaCorreo[]
-  documentosCobro    DocumentoCobro[]
-  cobrosRecurrentes  CobroRecurrente[]
+  contactos           Contacto[]
+  oportunidades       Oportunidad[]
+  auditoria           Auditoria[]
+  tareasAsignadas     Actividad[]          @relation("Asignado")
+  actividadesCreadas  Actividad[]          @relation("Autor")
+  canalesResponsable  Canal[]
+  mensajesEnviados    Mensaje[]
+  citas               Cita[]
+  formularios         Formulario[]
+  polizas             Poliza[]
+  cobrosRegistrados   CobroComision[]
+  campanas            Campana[]
+  listas              ListaContactos[]
+  importaciones       Importacion[]
+  plantillasCorreo    PlantillaCorreo[]
+  documentosCobro     DocumentoCobro[]
+  cobrosRecurrentes   CobroRecurrente[]
   calendarioConectado CalendarioConectado?
-  pagosRegistrados   Pago[]
+  pagosRegistrados    Pago[]
+  contratos           Contrato[]
 
   @@unique([empresaId, usuarioId])
   @@index([usuarioId])
@@ -234,6 +237,7 @@ model Contacto {
   campanas          DestinatarioCampana[]
   documentosCobro   DocumentoCobro[]
   cobrosRecurrentes CobroRecurrente[]
+  contratos         Contrato[]
 
   @@index([empresaId, propietarioId])
   @@index([importacionId])
@@ -326,6 +330,7 @@ model Oportunidad {
   polizas           Poliza[]
   documentosCobro   DocumentoCobro[]
   cobrosRecurrentes CobroRecurrente[]
+  contratos         Contrato[]
 
   @@index([empresaId, embudoId, etapaId])
   @@index([empresaId, propietarioId])
@@ -617,7 +622,7 @@ model Cita {
   /// Conexión (CalendarioConectado) donde está esa copia.
   eventoConexionId String?
   /// Hay un cambio que falta llevar al calendario externo.
-  porSincronizar   Boolean  @default(false)
+  porSincronizar   Boolean @default(false)
 
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
@@ -630,24 +635,24 @@ model Cita {
 /// Google Calendar u Outlook de una persona del equipo: sus ocupados cuentan
 /// para las reservas y sus citas de olú se copian allá.
 model CalendarioConectado {
-  id          String    @id @default(cuid())
-  empresaId   String
-  empresa     Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  membresiaId String    @unique
-  membresia   Membresia @relation(fields: [membresiaId], references: [id], onDelete: Cascade)
+  id            String    @id @default(cuid())
+  empresaId     String
+  empresa       Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  membresiaId   String    @unique
+  membresia     Membresia @relation(fields: [membresiaId], references: [id], onDelete: Cascade)
   /// GOOGLE | MICROSOFT
-  proveedor   String
+  proveedor     String
   /// Correo de la cuenta conectada.
-  cuenta      String
+  cuenta        String
   /// Tokens cifrados con CIFRADO_SECRET: { refresco, acceso, expira }.
-  credenciales String
-  leerOcupados  Boolean  @default(true)
-  escribirCitas Boolean  @default(true)
+  credenciales  String
+  leerOcupados  Boolean   @default(true)
+  escribirCitas Boolean   @default(true)
   /// CONECTADO | ERROR (hay que volver a conectar)
-  estado      String    @default("CONECTADO")
-  ultimoError String?
-  usadoEn     DateTime?
-  creadoEn    DateTime  @default(now())
+  estado        String    @default("CONECTADO")
+  ultimoError   String?
+  usadoEn       DateTime?
+  creadoEn      DateTime  @default(now())
 
   @@index([empresaId])
 }
@@ -1088,8 +1093,9 @@ model DocumentoCobro {
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 
-  pagos    Pago[]
-  intentos IntentoPago[]
+  pagos     Pago[]
+  intentos  IntentoPago[]
+  contratos Contrato[]
 
   /// Cobro que salió de un cobro recurrente, y cuál de sus periodos es (1, 2, 3…).
   recurrenteId     String?
@@ -1272,5 +1278,87 @@ model CobroRecurrente {
   documentos DocumentoCobro[]
 
   @@index([estado, proximoEn])
+  @@index([empresaId, contactoId])
+}
+
+/// Plantilla de contrato de la empresa: texto con {{variables}} que se llenan
+/// con los datos del contacto al crear cada contrato (src/contratos/reglas.ts).
+model PlantillaContrato {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  nombre         String
+  /// Título del contrato que sale de ella (también admite variables).
+  titulo         String  @default("")
+  /// Texto: "# Título", "## Sección", "- punto", **negrita**, párrafos separados por una línea en blanco.
+  cuerpo         String
+  /// Días que tiene el cliente para firmar desde que se manda (null: sin plazo).
+  diasParaFirmar Int?
+  activo         Boolean @default(true)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  contratos Contrato[]
+
+  @@index([empresaId])
+}
+
+/// Un contrato para que lo firme un contacto en el enlace /firmar/<token>.
+/// Al mandarlo, el texto queda fijo y se guarda su huella (SHA-256); al
+/// firmarlo, quién, cuándo, desde qué IP y con qué navegador.
+model Contrato {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  /// Correlativo por empresa (CT-0001).
+  numero    Int
+
+  contactoId    String
+  contacto      Contacto           @relation(fields: [contactoId], references: [id], onDelete: Cascade)
+  oportunidadId String?
+  oportunidad   Oportunidad?       @relation(fields: [oportunidadId], references: [id], onDelete: SetNull)
+  /// La cotización que respalda (sus datos se pueden usar en el texto).
+  cotizacionId  String?
+  cotizacion    DocumentoCobro?    @relation(fields: [cotizacionId], references: [id], onDelete: SetNull)
+  plantillaId   String?
+  plantilla     PlantillaContrato? @relation(fields: [plantillaId], references: [id], onDelete: SetNull)
+
+  titulo String
+  cuerpo String
+
+  /// BORRADOR | ENVIADO | FIRMADO | RECHAZADO | ANULADO
+  estado  String    @default("BORRADOR")
+  /// Enlace público para leer y firmar.
+  token   String    @unique
+  venceEn DateTime?
+  /// SHA-256 del título y el texto tal como se mandó.
+  huella  String?
+
+  enviadoEn DateTime?
+  /// Primera vez que el cliente abrió el enlace, y cuántas veces lo abrió.
+  vistoEn   DateTime?
+  vistas    Int       @default(0)
+
+  firmadoEn   DateTime?
+  firmaNombre String?
+  /// La firma dibujada, como imagen PNG en data URL.
+  firmaImagen String?
+  firmaIp     String?
+  firmaAgente String?
+
+  rechazadoEn   DateTime?
+  motivoRechazo String?
+  anuladoEn     DateTime?
+
+  autorId String?
+  autor   Membresia? @relation(fields: [autorId], references: [id], onDelete: SetNull)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  @@unique([empresaId, numero])
+  @@index([empresaId, estado])
   @@index([empresaId, contactoId])
 }

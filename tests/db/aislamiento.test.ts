@@ -244,6 +244,28 @@ test('los calendarios conectados (y sus tokens) no cruzan de empresa', async () 
   await comoEmpresa(B.empresaId, (tx) => tx.calendarioConectado.delete({ where: { id: deB.id } }));
 });
 
+test('los contratos y sus plantillas (con la firma) no cruzan de empresa', async () => {
+  const deB = await comoEmpresa(B.empresaId, async (tx) => {
+    const plantilla = await tx.plantillaContrato.create({ data: { empresaId: B.empresaId, nombre: 'Servicios', cuerpo: 'Texto' } });
+    const contrato = await tx.contrato.create({
+      data: { empresaId: B.empresaId, numero: 1, contactoId: B.contactoId, plantillaId: plantilla.id, titulo: 'Contrato', cuerpo: 'Texto', token: `tok-${sufijo}-contrato`, firmaNombre: 'Cliente B' },
+    });
+    return { plantilla, contrato };
+  });
+  assert.equal(await conEmpresa(A, (tx) => tx.plantillaContrato.count({ where: { id: deB.plantilla.id } })), 0);
+  assert.equal(await conEmpresa(A, (tx) => tx.contrato.count({ where: { token: deB.contrato.token } })), 0);
+  const cambiados = await conEmpresa(A, (tx) => tx.contrato.updateMany({ where: { id: deB.contrato.id }, data: { estado: 'FIRMADO' } }));
+  assert.equal(cambiados.count, 0);
+  await assert.rejects(conEmpresa(A, (tx) => tx.plantillaContrato.create({ data: { empresaId: B.empresaId, nombre: 'x', cuerpo: 'x' } })));
+  await assert.rejects(
+    conEmpresa(A, (tx) => tx.contrato.create({ data: { empresaId: B.empresaId, numero: 2, contactoId: B.contactoId, titulo: 'x', cuerpo: 'x', token: `tok-${sufijo}-otro` } })),
+  );
+  await comoEmpresa(B.empresaId, async (tx) => {
+    await tx.contrato.delete({ where: { id: deB.contrato.id } });
+    await tx.plantillaContrato.delete({ where: { id: deB.plantilla.id } });
+  });
+});
+
 test('los cobros recurrentes no cruzan de empresa', async () => {
   const deB = await comoEmpresa(B.empresaId, (tx) =>
     tx.cobroRecurrente.create({

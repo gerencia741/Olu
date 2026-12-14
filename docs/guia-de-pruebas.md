@@ -181,6 +181,22 @@ En desarrollo arranca con `CALENDARIO_SIMULADO=1` (no habla con Google ni con Mi
 | 9cb.7 | En el enlace del cliente, *Quitar mi tarjeta* | Desaparece la tarjeta; los próximos se mandan con enlace |
 | 9cb.8 | *Cancelar el cobro recurrente* | Pide confirmación; no sale ninguno más |
 
+## 9c-ter. Contratos con firma
+
+| # | Haz esto | Debería pasar |
+|---|---|---|
+| 9ct.1 | Contratos → *Plantillas* → *Nueva plantilla*; ponle nombre y guarda el ejemplo | Aparece en la lista con *15 días* de plazo |
+| 9ct.2 | Ficha de un contacto → *+ Contrato*; elige la plantilla y una oportunidad, *Crear borrador* | Abre el editor con el nombre y la fecha ya puestos; arriba avisa los datos de cotización que faltan |
+| 9ct.3 | *Dejar listo para firmar* sin llenar esos datos | No deja: dice qué falta |
+| 9ct.4 | Escribe los datos que faltaban, *Guardar y ver*, y *Dejar listo para firmar* | Pide confirmación; queda *Por firmar*, con fecha límite y el enlace |
+| 9ct.5 | Abre el enlace en incógnito | Se ve el contrato; en *Seguimiento* dice que el cliente lo abrió (1 vez) |
+| 9ct.6 | Toca *Firmar contrato* sin dibujar | Pide dibujar la firma |
+| 9ct.7 | Dibuja con el dedo o el mouse, marca la casilla y firma | Dice *Firmaste el contrato*; abajo, la firma y el registro con fecha, IP y huella; en el equipo queda *Firmado*, en la ficha la línea de la firma y llega el correo al autor |
+| 9ct.8 | Con una automatización *Un cliente firma un contrato* que mueva la oportunidad a ganada, firma otro | La oportunidad pasa a ganada |
+| 9ct.9 | *Duplicar* → *Dejar listo* → en el enlace, *No quiero firmarlo* con un motivo | Queda *Rechazado* con el motivo; el enlace ya no deja firmar |
+| 9ct.10 | En uno *Por firmar*, *Anular* | Pide confirmación; el enlace dice que se anuló |
+| 9ct.11 | Desde una cotización enviada, *Hacer contrato* | El contrato sale con el total y el detalle de la cotización |
+
 ## 9d. Asistente de IA
 
 Necesita `ANTHROPIC_API_KEY` en el servidor (o `IA_SIMULADA=1` en desarrollo) y un plan con automatizaciones.
@@ -248,9 +264,8 @@ consola de plataforma y cobro por suscripción. Falta:
 - Encuestas y cuestionarios de varios pasos.
 
 **Ventas y cobros a clientes**
-- Suscripciones y cobros recurrentes a los clientes de cada empresa (hoy cada cobro es de una vez).
 - Facturación electrónica (SRI u otros): olú no emite facturas tributarias, a propósito.
-- Documentos y contratos con firma electrónica.
+- Contratos con varios firmantes y firma de la empresa en el mismo documento (hoy firma solo el cliente).
 
 **Marketing**
 - Reseñas: pedir reseñas de Google y responderlas.

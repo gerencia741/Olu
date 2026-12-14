@@ -25,7 +25,7 @@ export interface Plantilla {
   productos: { nombre: string; sku?: string; categoria?: string; precio: number; existencias?: number; campos?: Record<string, unknown> }[];
 }
 
-const TODOS: Permiso[] = ['CONFIGURAR', 'USUARIOS', 'VER_SENSIBLES', 'ELIMINAR', 'CATALOGO', 'COMISIONES', 'FACTURACION', 'CAMPANAS', 'IMPORTAR', 'EXPORTAR', 'COBROS'];
+const TODOS: Permiso[] = ['CONFIGURAR', 'USUARIOS', 'VER_SENSIBLES', 'ELIMINAR', 'CATALOGO', 'COMISIONES', 'FACTURACION', 'CAMPANAS', 'IMPORTAR', 'EXPORTAR', 'COBROS', 'CONTRATOS'];
 
 export const GENERICA: Plantilla = {
   industria: 'GENERICA',

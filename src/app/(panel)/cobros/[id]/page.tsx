@@ -65,6 +65,11 @@ export default async function VerDocumento({ params }: { params: Promise<{ id: s
             </button>
           </form>
           {!esCobro && !borrador && d.estado !== 'RECHAZADA' && (
+            <Link className="boton secundario" href={`/contratos/nuevo?cotizacion=${d.id}`}>
+              Hacer contrato
+            </Link>
+          )}
+          {!esCobro && !borrador && d.estado !== 'RECHAZADA' && (
             <form action={cobrar.bind(null, d.id)}>
               <button type="submit">Crear cobro</button>
             </form>
